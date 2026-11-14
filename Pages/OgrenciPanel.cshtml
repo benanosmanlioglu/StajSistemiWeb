@@ -1,0 +1,162 @@
+@page
+@model OgrenciPanelModel
+@{
+    ViewData["Title"] = "Öğrenci Staj Paneli";
+}
+
+<div class="container py-4">
+    <!-- Üst Başlık ve Çıkış Butonu -->
+    <div class="d-flex justify-content-between align-items-center pb-3 mb-4 border-bottom">
+        <div>
+            <h3 class="fw-bold text-primary mb-1">Staj Evrak Yönetim Portalı</h3>
+            <span class="text-muted">Hoş geldiniz, <strong>@Model.AktifOgrenci?.Ad @Model.AktifOgrenci?.Soyad</strong> (@Model.AktifOgrenci?.OgrenciNo)</span>
+        </div>
+        <form method="post" asp-page-handler="Cikis">
+            <button type="submit" class="btn btn-outline-danger btn-sm">Güvenli Çıkış</button>
+        </form>
+    </div>
+
+    @if (!string.IsNullOrEmpty(Model.BilgiMesaji))
+    {
+        <div class="alert @(Model.GenelBasarili == true ? "alert-success" : "alert-warning") alert-dismissible fade show" role="alert">
+            <h6 class="alert-heading fw-bold mb-1">@(Model.GenelBasarili == true ? "İşlem Başarılı" : "Dikkat")</h6>
+            @Model.BilgiMesaji
+        </div>
+    }
+
+    <div class="row g-4">
+        <!-- SOL FORM: Belge Yükleme ve Parametreler -->
+        <div class="col-lg-7">
+            <div class="card shadow-sm border-0 rounded-3">
+                <div class="card-header bg-primary text-white py-3">
+                    <h5 class="card-title mb-0 fw-semibold">Ek-16 Başvuru Evrakı ve Staj Planı</h5>
+                </div>
+                <div class="card-body p-4">
+                    <form method="post" asp-page-handler="EvrakDogrula" enctype="multipart/form-data">
+                        <!-- Google Form URL (PDF 4.6) -->
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Google Form Teslim URL'si</label>
+                            <input type="url" name="GoogleFormUrl" value="@Model.GoogleFormUrl" class="form-control" placeholder="https://forms.google.com/..." required />
+                            <div class="form-text">Onaylanan evrak bilgileri bu form aracılığıyla otomatik işlenecektir.</div>
+                        </div>
+
+                        <!-- Tarih Aralıkları (Düz Text - Tarayıcı kilitlenmesini engeller) -->
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold">Staj Başlangıç Tarihi</label>
+                                <input type="text" name="BaslangicTarihi" value="@(Model.BaslangicTarihi == default ? "2027-07-05" : Model.BaslangicTarihi.ToString("yyyy-MM-dd"))" class="form-control" placeholder="YYYY-AA-GG (Örn: 2027-07-05)" required />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold">Staj Bitiş Tarihi</label>
+                                <input type="text" name="BitisTarihi" value="@(Model.BitisTarihi == default ? "2027-07-30" : Model.BitisTarihi.ToString("yyyy-MM-dd"))" class="form-control" placeholder="YYYY-AA-GG (Örn: 2027-07-30)" required />
+                            </div>
+                        </div>
+
+                        <!-- Toplam İş Günü -->
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Beyan Edilen Staj İş Günü</label>
+                            <input type="number" name="ToplamIsGunu" value="@(Model.ToplamIsGunu == 0 ? 20 : Model.ToplamIsGunu)" class="form-control" placeholder="Örn: 20 veya 30" required />
+                        </div>
+
+                        <!-- Haftalık Çalışma Günleri (PDF 6.3) -->
+                        <div class="mb-3">
+                            <label class="form-label fw-bold d-block">Staj Yapılacak Haftalık Günler</label>
+                            <div class="d-flex flex-wrap gap-3">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="SecilenGunler" value="Monday" id="gPzt" checked>
+                                    <label class="form-check-label" for="gPzt">Pazartesi</label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="SecilenGunler" value="Tuesday" id="gSal" checked>
+                                    <label class="form-check-label" for="gSal">Salı</label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="SecilenGunler" value="Wednesday" id="gCar" checked>
+                                    <label class="form-check-label" for="gCar">Çarşamba</label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="SecilenGunler" value="Thursday" id="gPer" checked>
+                                    <label class="form-check-label" for="gPer">Perşembe</label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="SecilenGunler" value="Friday" id="gCum" checked>
+                                    <label class="form-check-label" for="gCum">Cuma</label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="SecilenGunler" value="Saturday" id="gCmt">
+                                    <label class="form-check-label" for="gCmt">Cumartesi</label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Ek-16 Dosya Seçimi (PDF 4.4) -->
+                        <div class="mb-4">
+                            <label class="form-label fw-bold">Ek-16 Belgesi Yükle (.pdf, .doc, .docx, .png, .jpg)</label>
+                            <input type="file" name="Ek16Dosyasi" class="form-control" accept=".doc,.docx,.pdf,.jpg,.jpeg,.png" />
+                        </div>
+
+                        <button type="submit" class="btn btn-primary w-100 py-2 fw-bold">
+                            Evrakı Yükle ve Doğrulama Motorunu Çalıştır
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- SAĞ BİLGİ KARTI: Kütük ve Doğrulama Raporu -->
+        <div class="col-lg-5">
+            <!-- Profil Kartı -->
+            <div class="card shadow-sm border-0 rounded-3 mb-4">
+                <div class="card-header bg-light py-3">
+                    <h6 class="mb-0 fw-bold">Öğrenci Kütük Bilgileri (Veri Seti)</h6>
+                </div>
+                <div class="card-body">
+                    <ul class="list-unstyled mb-0">
+                        <li class="mb-2"><strong>T.C. Kimlik:</strong> @Model.AktifOgrenci?.TcKimlikNo</li>
+                        <li class="mb-2"><strong>Bölüm:</strong> @Model.AktifOgrenci?.Bolum</li>
+                        <li class="mb-2"><strong>E-Posta:</strong> @Model.AktifOgrenci?.Eposta</li>
+                        <li class="mb-2"><strong>Telefon:</strong> @Model.AktifOgrenci?.Telefon</li>
+                        <li><strong>Önceki Staj Gün Sayısı:</strong> @Model.AktifOgrenci?.TamamlananStajGunu Gün</li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Doğrulama Motoru Raporu (PDF 4.5) -->
+            @if (Model.DenetimSonuclari != null)
+            {
+                <div class="card shadow-sm border-0 rounded-3">
+                    <div class="card-header bg-dark text-white py-3">
+                        <h6 class="mb-0 fw-bold">Doğrulama Motoru Denetim Raporu</h6>
+                    </div>
+                    <div class="card-body p-0">
+                        <ul class="list-group list-group-flush">
+                            @foreach (var rapor in Model.DenetimSonuclari)
+                            {
+                                <li class="list-group-item d-flex justify-content-between align-items-start">
+                                    <div>
+                                        <div class="fw-bold">@rapor.KuralAdi</div>
+                                        @if (!rapor.Basarili)
+                                        {
+                                            <span class="text-danger small">@rapor.HataMesaji</span>
+                                        }
+                                        else if (rapor.UyariMi)
+                                        {
+                                            <span class="text-warning small">@rapor.UyariMesaji</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-success small">Kural doğrulandı.</span>
+                                        }
+                                    </div>
+                                    <span class="badge @(rapor.Basarili ? (rapor.UyariMi ? "bg-warning text-dark" : "bg-success") : "bg-danger") rounded-pill">
+                                        @(rapor.Basarili ? (rapor.UyariMi ? "Uyarı" : "Geçti") : "Hatalı")
+                                    </span>
+                                </li>
+                            }
+                        </ul>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</div>

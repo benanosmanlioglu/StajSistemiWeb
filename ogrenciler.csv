@@ -1,0 +1,9 @@
+id;eposta;parolaozeti;tckimlikno;ogrencino;ad;soyad;dogumtarihi;uyruk;bolum;ikametgahadresi;ek16teslimyili;telefon;tamamlananstajgunu;saglikyardimistatusu
+1;ahmet.yilmaz@kocaeli.edu.tr;hash123; 10000000146;220101001;Ahmet;Yılmaz;2003-05-15;TC;Yazılım Mühendisliği;İzmit Kocaeli;2025-2026;05551112233;0;true
+2;ayse.kaya@kocaeli.edu.tr;hash456;98765432109;220101002;Ayşe;Kaya;2002-10-20;TC;Yazılım Mühendisliği;Kadıköy İstanbul;2025-2026;05552223344;20;true
+3;mehmet.demir@kocaeli.edu.tr;hash789;11223344556;220101003;Mehmet;Demir;2003-01-10;TC;Bilgisayar Mühendisliği;Gebze Kocaeli;2025-2026;05553334455;0;true
+4;zeynep.celik@kocaeli.edu.tr;hash321;55443322110;220101004;Zeynep;Çelik;2002-12-05;TC;Yazılım Mühendisliği;Üsküdar İstanbul;2025-2026;05554445566;0;true
+5;220101999@kocaeli.edu.tr;deneme123;11111111110;220101999;mn;mnmn;2003-01-01;T.C.;Yazılım Mühendisliği;Kocaeli;2025-2026;05000000000;0;true
+6;0654599@kocaeli.edu.tr;123456;01111111111;0654599;mm;mmmm;2003-01-01;T.C.;Yazılım Mühendisliği;Kocaeli;2025-2026;05000000000;0;true
+7;68786@kocaeli.edu.tr;789456;111;68786;ll;şş;2003-01-01;T.C.;Yazılım Mühendisliği;Kocaeli;2025-2026;05000000000;0;true
+8;ahmet@gmail.com;123456;11111111111;123456;ahmet;yıldız;2003-01-01;T.C.;Yazılım Mühendisliği;Kocaeli;2025-2026;+90 500 000 00 00;0;true
