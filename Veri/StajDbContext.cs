@@ -54,6 +54,7 @@ namespace StajSistemi.Veri
                 e.ToTable("Ek16Belgeleri");
                 // Enum, okunabilir olsun diye sayı yerine metin olarak saklanır
                 e.Property(b => b.Durum).HasConversion<string>();
+                e.Property(b => b.GoogleFormDurumu).HasConversion<string>();
                 // List<DayOfWeek> ve List<string> alanları EF Core tarafından
                 // otomatik olarak JSON metni şeklinde tek kolonda saklanır.
             });

@@ -15,6 +15,20 @@ namespace StajSistemi.Modeller
         public string DosyaYolu { get; set; } = string.Empty;
         public string DosyaFormati { get; set; } = string.Empty;
         public string GoogleFormUrl { get; set; } = string.Empty;
+
+        // ---- Google Form otomatik gönderimi (4.6) ----
+        // Belge Tamamlandı olunca form bir kez gönderilir; sonuç burada saklanır, öğrenci ve admin sayfalarında görünür.
+        public GoogleFormDurumu GoogleFormDurumu { get; set; } = GoogleFormDurumu.Gonderilmedi;
+        public DateTime? GoogleFormGonderimZamani { get; set; }
+        public string GoogleFormSonucMesaji { get; set; } = string.Empty;
+        public List<string> GoogleFormGonderilenler { get; set; } = new();
+        public List<string> GoogleFormEslesmeyenSorular { get; set; } = new();
+
+        // Tamamlanmış, form adresi girilmiş ve daha önce başarıyla gönderilmemiş belge gönderilebilir
+        [NotMapped]
+        public bool GoogleFormGonderilebilirMi =>
+            Durum == BelgeStatusu.Tamamlandi && !string.IsNullOrWhiteSpace(GoogleFormUrl)
+            && GoogleFormDurumu != GoogleFormDurumu.Gonderildi;
         public DateTime YuklemeTarihi { get; set; } = DateTime.Now;
 
         // Görüntü işleme servisinin belgeyi nasıl okuduğu: "docx", "pdf", "ocr", "pdf-tarama→ocr" ...
@@ -228,6 +242,16 @@ namespace StajSistemi.Modeller
             AdminNotu = not.Trim();
             HataEkle($"[Admin incelemesi] {AdminNotu}");
             return true;
+        }
+
+        // Yeni dosya yüklenince önceki gönderimin sonucu silinir; form adresi kalır
+        public void GoogleFormSonucunuSifirla()
+        {
+            GoogleFormDurumu = GoogleFormDurumu.Gonderilmedi;
+            GoogleFormGonderimZamani = null;
+            GoogleFormSonucMesaji = string.Empty;
+            GoogleFormGonderilenler = new();
+            GoogleFormEslesmeyenSorular = new();
         }
 
         // Admin kilidi açınca belge tekrar "İnceleniyor" olur; böylece

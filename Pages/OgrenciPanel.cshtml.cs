@@ -23,14 +23,17 @@ namespace StajSistemiWeb.Pages
         private readonly BelgeDosyaDeposu _depo;
         private readonly GorselIslemeIstemcisi _gorselIslem;
         private readonly TatilTakvimi _tatilTakvimi;
+        private readonly GoogleFormAktarimi _googleForm;
 
         public OgrenciPanelModel(StajDbContext db, BelgeDosyaDeposu depo,
-                                 GorselIslemeIstemcisi gorselIslem, TatilTakvimi tatilTakvimi)
+                                 GorselIslemeIstemcisi gorselIslem, TatilTakvimi tatilTakvimi,
+                                 GoogleFormAktarimi googleForm)
         {
             _db = db;
             _depo = depo;
             _gorselIslem = gorselIslem;
             _tatilTakvimi = tatilTakvimi;
+            _googleForm = googleForm;
         }
 
         public Ogrenci? AktifOgrenci { get; set; }
@@ -47,6 +50,7 @@ namespace StajSistemiWeb.Pages
         public string? BilgiMesaji { get; set; }
         public bool BasariliMi { get; set; }
         public bool GoogleFormHatasi { get; set; }
+        public string GoogleFormUyarisi { get; set; } = string.Empty;
 
         [BindProperty]
         public BelgeFormu Form { get; set; } = new();
@@ -180,7 +184,7 @@ namespace StajSistemiWeb.Pages
             belge.DosyaYolu = kayitliAd;
             belge.DosyaFormati = uzanti;
             belge.YuklemeTarihi = DateTime.Now;
-            belge.GoogleFormUrl = string.Empty; // yeni belge → Google Form adımı yeniden yapılır
+            belge.GoogleFormSonucunuSifirla();  // yeni belge → Google Form yeniden gönderilir (form adresi kalır)
             belge.MuhendisBolumu = string.Empty; // önceki belgenin mühendis bölümü yeni belgeye taşınmaz
             belge.AdminNotu = string.Empty;      // önceki belgeye yazılan yönetici notu yeni belgeye taşınmaz
 
@@ -212,6 +216,9 @@ namespace StajSistemiWeb.Pages
             await _db.SaveChangesAsync();
             await DenetimKayitlariniYazAsync(belge, sonuc.Sonuclar);
 
+            // 7) Belge Tamamlandı olduysa ve form adresi girilmişse Google Form otomatik gönderilir (4.6)
+            var formSonucu = await _googleForm.GonderAsync(belge, AktifOgrenci!, HttpContext.RequestAborted);
+
             SonBelge = belge;
             MuhendisBolumu = belge.MuhendisBolumu;
             DenetimSonuclari = sonuc.Sonuclar;
@@ -219,7 +226,7 @@ namespace StajSistemiWeb.Pages
             BilgiMesaji = !sonuc.GenelBasarili
                 ? "Belgede kural ihlalleri bulundu. Raporu inceleyip düzeltilmiş belgeyi tekrar yükleyin."
                 : belge.Durum == BelgeStatusu.Tamamlandi
-                    ? "Tüm kontroller başarılı. Belge 'Tamamlandı' statüsüne geçti ve kilitlendi. Son adım: Google Form."
+                    ? "Tüm kontroller başarılı. Belge 'Tamamlandı' statüsüne geçti ve kilitlendi. " + GoogleFormCumlesi(formSonucu)
                     : "Kural ihlali bulunmadı, ancak bazı alanlar belgeden okunamadı ya da OCR okuma hatası olabilir; elle kontrol gerekiyor. Belge 'İnceleniyor' durumunda kaldı; daha net bir tarama yükleyebilirsiniz.";
 
             return Page();
@@ -271,47 +278,54 @@ namespace StajSistemiWeb.Pages
             return Page();
         }
 
+        // Form adresi belge Tamamlandı olmadan da girilebilir; belge Tamamlandı olunca form otomatik gönderilir.
+        // Belge zaten Tamamlandı ise adres kaydedilir kaydedilmez gönderilir.
         public async Task<IActionResult> OnPostGoogleFormAsync()
         {
             if (!await VerileriYukleAsync()) return OturumuKapat();
             FormuDoldur();
 
-            if (SonBelge == null || SonBelge.Durum != BelgeStatusu.Tamamlandi)
+            if (SonBelge == null)
             {
-                BilgiMesaji = "Google Form adımı, belge 'Tamamlandı' olduktan sonra açılır.";
+                BilgiMesaji = "Önce Ek-16 belgesini yükleyin.";
                 return Page();
             }
 
-            if (!GoogleFormUrlGecerliMi(GoogleFormUrl, out Uri? adres))
+            if (SonBelge.GoogleFormDurumu == GoogleFormDurumu.Gonderildi)
+            {
+                BilgiMesaji = "Bu belge için Google Form zaten gönderildi; adres değiştirilemez.";
+                return Page();
+            }
+
+            if (!GoogleFormServisi.UrlGecerliMi(GoogleFormUrl, out Uri? adres, out string uyari))
             {
                 GoogleFormHatasi = true; // sayfada pop-up açılır
+                GoogleFormUyarisi = uyari;
                 return Page();
             }
 
             SonBelge.GoogleFormUrl = adres!.ToString();
             await _db.SaveChangesAsync();
 
-            BasariliMi = true;
-            BilgiMesaji = "Google Form adresi kaydedildi.";
+            var formSonucu = await _googleForm.GonderAsync(SonBelge, AktifOgrenci!, HttpContext.RequestAborted);
+            BasariliMi = formSonucu?.Basarili ?? true;
+            BilgiMesaji = SonBelge.Durum == BelgeStatusu.Tamamlandi
+                ? "Google Form adresi kaydedildi. " + GoogleFormCumlesi(formSonucu)
+                : "Google Form adresi kaydedildi. Belgeniz 'Tamamlandı' olduğunda bilgileriniz bu forma otomatik gönderilecek.";
             return Page();
         }
+
+        private static string GoogleFormCumlesi(GoogleFormGonderimSonucu? sonuc) => sonuc switch
+        {
+            null => "Google Form adresini girdiğinizde bilgileriniz forma otomatik gönderilecek.",
+            { Basarili: true } => sonuc.Mesaj,
+            _ => $"Google Form gönderilemedi: {sonuc.Mesaj} Yönetici formu tekrar gönderebilir."
+        };
 
         public IActionResult OnPostCikis()
         {
             HttpContext.Session.Clear();
             return RedirectToPage("/Index");
-        }
-
-        // https olmalı ve gerçekten bir Google Form adresi olmalı
-        // (docs.google.com/forms/... veya kısa hali forms.gle/...)
-        private static bool GoogleFormUrlGecerliMi(string? metin, out Uri? adres)
-        {
-            if (!Uri.TryCreate(metin?.Trim(), UriKind.Absolute, out adres)) return false;
-            if (adres.Scheme != Uri.UriSchemeHttps) return false;
-
-            bool docsFormu = adres.Host == "docs.google.com" && adres.AbsolutePath.StartsWith("/forms/");
-            bool kisaLink = adres.Host == "forms.gle";
-            return docsFormu || kisaLink;
         }
     }
 

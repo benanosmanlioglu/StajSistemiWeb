@@ -133,6 +133,25 @@ namespace StajSistemiWeb.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("GoogleFormDurumu")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.PrimitiveCollection<string>("GoogleFormEslesmeyenSorular")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.PrimitiveCollection<string>("GoogleFormGonderilenler")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("GoogleFormGonderimZamani")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("GoogleFormSonucMesaji")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("GoogleFormUrl")
                         .IsRequired()
                         .HasColumnType("TEXT");

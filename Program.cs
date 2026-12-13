@@ -31,6 +31,15 @@ builder.Services.AddHttpClient<GorselIslemeIstemcisi>(istemci =>
     istemci.Timeout = TimeSpan.FromSeconds(builder.Configuration.GetValue("GorselIslemeApi:ZamanAsimiSaniye", 120));
 });
 
+// Google Form otomatik gönderimi (4.6): form sayfası okunur, formResponse adresine POST edilir
+builder.Services.AddHttpClient<GoogleFormServisi>(istemci =>
+{
+    istemci.Timeout = TimeSpan.FromSeconds(builder.Configuration.GetValue("GoogleForm:ZamanAsimiSaniye", 20));
+    istemci.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (StajSistemi)");
+    istemci.DefaultRequestHeaders.AcceptLanguage.ParseAdd("tr-TR");
+});
+builder.Services.AddScoped<GoogleFormAktarimi>();
+
 
 builder.Services.AddDistributedMemoryCache();
 builder.Services.AddSession(options =>

@@ -35,4 +35,12 @@ namespace StajSistemi.Modeller
             _                            => "bg-secondary"
         };
     }
+
+    // Google Form otomatik gönderiminin durumu (4.6)
+    public enum GoogleFormDurumu
+    {
+        Gonderilmedi,
+        Gonderildi,
+        Basarisiz
+    }
 }

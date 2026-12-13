@@ -20,11 +20,13 @@ namespace StajSistemiWeb.Pages
 
         private readonly StajDbContext _db;
         private readonly BelgeDosyaDeposu _depo;
+        private readonly GoogleFormAktarimi _googleForm;
 
-        public BelgeDetayModel(StajDbContext db, BelgeDosyaDeposu depo)
+        public BelgeDetayModel(StajDbContext db, BelgeDosyaDeposu depo, GoogleFormAktarimi googleForm)
         {
             _db = db;
             _depo = depo;
+            _googleForm = googleForm;
         }
 
         public Ek16Belgesi Belge { get; set; } = null!;
@@ -35,6 +37,9 @@ namespace StajSistemiWeb.Pages
 
         // PDF ve görüntüler sayfada gösterilir; Word dosyası yalnızca indirilebilir
         public bool TarayicidaAcilirMi => TarayicidaAcilanlar.Contains(Belge.DosyaFormati.ToLowerInvariant());
+        // Gönderim başarısız olduysa (internet yok, form kapalı) admin tekrar gönderebilir; başarılı gönderim tekrarlanmaz
+        public bool TekrarGonderilebilirMi => Belge.GoogleFormGonderilebilirMi;
+
         public bool GorselMi => Belge.DosyaFormati.ToLowerInvariant() is ".jpg" or ".jpeg" or ".png";
 
         [BindProperty]
@@ -82,9 +87,49 @@ namespace StajSistemiWeb.Pages
             IslemYapAsync(id, b => b.AdminOnayla(), "Belge elle incelendi ve 'Onaylandı' yapıldı.",
                           "Yalnızca 'İnceleniyor' durumundaki belge onaylanabilir.");
 
-        public Task<IActionResult> OnPostTamamlaAsync(int id) =>
-            IslemYapAsync(id, b => b.AdminTamamla(), "Belge 'Tamamlandı' yapıldı ve kilitlendi. Ek-17 listesine eklenebilir.",
-                          "Yalnızca 'Onaylandı' durumundaki belge tamamlanabilir.");
+        // Tamamlanan belgenin Google Form'u (öğrenci adres girdiyse) otomatik gönderilir
+        public async Task<IActionResult> OnPostTamamlaAsync(int id)
+        {
+            var sonuc = await IslemYapAsync(id, b => b.AdminTamamla(), "Belge 'Tamamlandı' yapıldı ve kilitlendi. Ek-17 listesine eklenebilir.",
+                                            "Yalnızca 'Onaylandı' durumundaki belge tamamlanabilir.");
+            if (!HataMi && Belge != null)
+            {
+                var form = await _googleForm.GonderAsync(Belge, Ogrenci, HttpContext.RequestAborted);
+                if (form != null)
+                {
+                    BilgiMesaji += form.Basarili ? $" Google Form gönderildi: {form.Mesaj}" : $" Google Form gönderilemedi: {form.Mesaj}";
+                    HataMi = !form.Basarili;
+                }
+            }
+            return sonuc;
+        }
+
+        public async Task<IActionResult> OnPostGoogleFormGonderAsync(int id)
+        {
+            if (!await YukleAsync(id)) return NotFound();
+
+            if (!Belge.GoogleFormGonderilebilirMi)
+            {
+                BilgiMesaji = Belge.GoogleFormDurumu == GoogleFormDurumu.Gonderildi
+                    ? "Bu belge için Google Form zaten gönderildi; aynı belge ikinci kez gönderilmez."
+                    : "Google Form yalnızca 'Tamamlandı' durumundaki ve form adresi girilmiş belge için gönderilebilir.";
+                HataMi = true;
+                return Page();
+            }
+
+            var form = await _googleForm.GonderAsync(Belge, Ogrenci, HttpContext.RequestAborted);
+            if (form == null)
+            {
+                BilgiMesaji = "Bu belge için başka bir gönderim sürüyor; birazdan sayfayı yenileyin.";
+                HataMi = true;
+            }
+            else
+            {
+                BilgiMesaji = form.Basarili ? $"Google Form gönderildi: {form.Mesaj}" : $"Google Form gönderilemedi: {form.Mesaj}";
+                HataMi = !form.Basarili;
+            }
+            return Page();
+        }
 
         public Task<IActionResult> OnPostHataliAsync(int id) =>
             IslemYapAsync(id, b => b.AdminHataliIsaretle(Not ?? string.Empty), "Belge not ile 'Hatalı / Eksik' yapıldı; öğrenci notu panelinde görür.",

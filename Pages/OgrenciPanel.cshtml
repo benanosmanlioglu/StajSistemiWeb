@@ -215,22 +215,55 @@
                 }
             </div>
 
-            @if (belge?.Durum == BelgeStatusu.Tamamlandi)
+            @if (belge != null)
             {
+                bool tamamlandi = belge.Durum == BelgeStatusu.Tamamlandi;
                 <div class="card shadow-sm border-0 rounded-3">
-                    <div class="card-header bg-success text-white py-3">
+                    <div class="card-header @(tamamlandi ? "bg-success" : "bg-secondary") text-white py-3">
                         <h6 class="mb-0 fw-bold">4. Google Form</h6>
                     </div>
                     <div class="card-body">
+                        @if (belge.GoogleFormDurumu == GoogleFormDurumu.Gonderildi)
+                        {
+                            <div class="alert alert-success small mb-2">
+                                <strong>Form gönderildi</strong> (@belge.GoogleFormGonderimZamani?.ToString("dd.MM.yyyy HH:mm")).
+                                @belge.GoogleFormSonucMesaji
+                            </div>
+                        }
+                        else if (belge.GoogleFormDurumu == GoogleFormDurumu.Basarisiz)
+                        {
+                            <div class="alert alert-warning small mb-2">
+                                <strong>Form gönderilemedi</strong> (@belge.GoogleFormGonderimZamani?.ToString("dd.MM.yyyy HH:mm")):
+                                @belge.GoogleFormSonucMesaji Belgeniz 'Tamamlandı' olarak kalır; yönetici formu tekrar gönderebilir.
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="small text-muted mb-2">
+                                Belgeniz 'Tamamlandı' olduğunda bilgileriniz aşağıdaki forma otomatik gönderilir.
+                            </div>
+                        }
+
+                        @if (belge.GoogleFormEslesmeyenSorular.Count > 0)
+                        {
+                            <div class="small mb-2">
+                                <strong>Boş bırakılan sorular:</strong> @string.Join(", ", belge.GoogleFormEslesmeyenSorular)
+                            </div>
+                        }
+
                         @if (!string.IsNullOrEmpty(belge.GoogleFormUrl))
                         {
-                            <div class="small mb-2">Kayıtlı adres: <a href="@belge.GoogleFormUrl" target="_blank">@belge.GoogleFormUrl</a></div>
+                            <div class="small mb-2 text-break">Kayıtlı adres: <a href="@belge.GoogleFormUrl" target="_blank">@belge.GoogleFormUrl</a></div>
                         }
-                        <form method="post" asp-page-handler="GoogleForm">
-                            <input type="text" name="GoogleFormUrl" value="@Model.GoogleFormUrl" class="form-control mb-2"
-                                   placeholder="https://docs.google.com/forms/..." />
-                            <button type="submit" class="btn btn-success w-100">Kaydet</button>
-                        </form>
+
+                        @if (belge.GoogleFormDurumu != GoogleFormDurumu.Gonderildi)
+                        {
+                            <form method="post" asp-page-handler="GoogleForm">
+                                <input type="text" name="GoogleFormUrl" value="@Model.GoogleFormUrl" class="form-control mb-2"
+                                       placeholder="https://docs.google.com/forms/..." />
+                                <button type="submit" class="btn btn-success w-100">@(tamamlandi ? "Kaydet ve gönder" : "Kaydet")</button>
+                            </form>
+                        }
                     </div>
                 </div>
             }
@@ -247,8 +280,8 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
             </div>
             <div class="modal-body">
-                Adres <strong>https://</strong> ile başlamalı ve bir Google Form adresi olmalı
-                (<code>docs.google.com/forms/...</code> veya <code>forms.gle/...</code>).
+                @Model.GoogleFormUyarisi
+                <div class="small text-muted mt-2">Örnek: <code>https://docs.google.com/forms/d/e/.../viewform</code> ya da <code>https://forms.gle/...</code></div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-primary" data-bs-dismiss="modal">Tamam</button>

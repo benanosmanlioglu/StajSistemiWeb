@@ -78,6 +78,72 @@
                 </div>
             </div>
 
+            <!-- Google Form otomatik gönderimi (4.6) -->
+            <div class="card shadow-sm border-0 mb-4">
+                <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+                    <span class="fw-semibold">Google Form</span>
+                    @switch (belge.GoogleFormDurumu)
+                    {
+                        case GoogleFormDurumu.Gonderildi: <span class="badge bg-success">Gönderildi</span> break;
+                        case GoogleFormDurumu.Basarisiz: <span class="badge bg-danger">Gönderilemedi</span> break;
+                        default: <span class="badge bg-secondary">Gönderilmedi</span> break;
+                    }
+                </div>
+                <div class="card-body small">
+                    @if (string.IsNullOrEmpty(belge.GoogleFormUrl))
+                    {
+                        <div class="text-muted">Öğrenci henüz Google Form adresi girmedi. Adres girildiğinde, belge 'Tamamlandı' ise form otomatik gönderilir.</div>
+                    }
+                    else
+                    {
+                        <div class="text-break mb-2"><strong>Form:</strong> <a href="@belge.GoogleFormUrl" target="_blank">@belge.GoogleFormUrl</a></div>
+                    }
+
+                    @if (belge.GoogleFormGonderimZamani != null)
+                    {
+                        <div class="mb-2">
+                            <strong>Son deneme:</strong> @belge.GoogleFormGonderimZamani.Value.ToString("dd.MM.yyyy HH:mm:ss")
+                            — @belge.GoogleFormSonucMesaji
+                        </div>
+                    }
+                    else if (belge.Durum != BelgeStatusu.Tamamlandi && !string.IsNullOrEmpty(belge.GoogleFormUrl))
+                    {
+                        <div class="text-muted mb-2">Belge 'Tamamlandı' olduğunda form otomatik gönderilecek.</div>
+                    }
+
+                    @if (belge.GoogleFormGonderilenler.Count > 0)
+                    {
+                        <table class="table table-sm mb-2">
+                            <thead><tr><th>Soru</th><th>Gönderilen değer</th></tr></thead>
+                            <tbody>
+                                @foreach (var satir in belge.GoogleFormGonderilenler)
+                                {
+                                    var parca = satir.Split(" → ", 2);
+                                    <tr><td>@parca[0]</td><td>@(parca.Length > 1 ? parca[1] : "")</td></tr>
+                                }
+                            </tbody>
+                        </table>
+                    }
+
+                    @if (belge.GoogleFormEslesmeyenSorular.Count > 0)
+                    {
+                        <div class="text-warning-emphasis mb-2">
+                            <strong>Boş bırakılan sorular:</strong>
+                            <ul class="mb-0">
+                                @foreach (var soru in belge.GoogleFormEslesmeyenSorular) { <li>@soru</li> }
+                            </ul>
+                        </div>
+                    }
+
+                    @if (Model.TekrarGonderilebilirMi)
+                    {
+                        <form method="post" asp-page-handler="GoogleFormGonder" asp-route-id="@belge.Id">
+                            <button type="submit" class="btn btn-sm btn-primary">@(belge.GoogleFormDurumu == GoogleFormDurumu.Basarisiz ? "Tekrar gönder" : "Gönder")</button>
+                        </form>
+                    }
+                </div>
+            </div>
+
             <!-- Elle kontrol gerekli alanlar -->
             @if (belge.OkunamayanAlanlar.Count > 0 || Model.KuralRaporu.Any(k => k.ElleKontrolGerekli))
             {
