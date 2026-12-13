@@ -1,0 +1,228 @@
+@page "{id:int}"
+@model BelgeDetayModel
+@using StajSistemi.Modeller
+@{
+    ViewData["Title"] = "Belge Detayı";
+    var belge = Model.Belge;
+    var ogr = Model.Ogrenci;
+}
+
+<div class="container-fluid py-4 px-4">
+
+    <div class="d-flex justify-content-between align-items-center pb-3 mb-4 border-bottom">
+        <div>
+            <h3 class="fw-bold text-dark mb-1">@ogr.Ad @ogr.Soyad <span class="text-muted fs-5">(@ogr.OgrenciNo)</span></h3>
+            <span class="badge @belge.Durum.RozetSinifi() px-3 py-2">@belge.Durum.Metin()</span>
+            <span class="text-muted small ms-2">
+                @belge.DosyaAdi, @belge.YuklemeTarihi.ToString("dd.MM.yyyy HH:mm")
+                · okuma: @(string.IsNullOrEmpty(belge.OkumaKaynagi) ? "-" : belge.OkumaKaynagi)
+                @if (belge.KilitliMi) { <span class="text-danger fw-bold">· Kilitli</span> }
+            </span>
+        </div>
+        <a asp-page="/AdminPanel" class="btn btn-outline-secondary btn-sm">← Admin Paneli</a>
+    </div>
+
+    @if (!string.IsNullOrEmpty(Model.BilgiMesaji))
+    {
+        <div class="alert @(Model.HataMi ? "alert-danger" : "alert-info")" role="alert">@Model.BilgiMesaji</div>
+    }
+
+    <div class="row g-4">
+        <div class="col-xl-6">
+
+            <!-- Elle inceleme: İnceleniyor → Onaylandı → Tamamlandı, ya da not ile Hatalı / Eksik -->
+            <div class="card shadow-sm border-0 mb-4">
+                <div class="card-header bg-dark text-white fw-semibold">Elle İnceleme ve Onay</div>
+                <div class="card-body">
+                    <div class="d-flex flex-wrap gap-2 mb-3">
+                        @if (belge.AdminOnaylayabilirMi)
+                        {
+                            <form method="post" asp-page-handler="Onayla" asp-route-id="@belge.Id">
+                                <button type="submit" class="btn btn-success btn-sm">Elle İnceledim, Onayla</button>
+                            </form>
+                        }
+                        @if (belge.AdminTamamlayabilirMi)
+                        {
+                            <form method="post" asp-page-handler="Tamamla" asp-route-id="@belge.Id">
+                                <button type="submit" class="btn btn-success btn-sm">Tamamla ve Kilitle</button>
+                            </form>
+                        }
+                        @if (belge.KilitliMi)
+                        {
+                            <form method="post" asp-page-handler="KilidiAc" asp-route-id="@belge.Id">
+                                <button type="submit" class="btn btn-outline-warning btn-sm">Kilidi Aç (güncellemeye izin ver)</button>
+                            </form>
+                        }
+                        <form method="post" asp-page-handler="Sil" asp-route-id="@belge.Id" onsubmit="return confirm('Bu belgeyi silmek istediğinize emin misiniz?');">
+                            <button type="submit" class="btn btn-outline-danger btn-sm">Belgeyi Sil</button>
+                        </form>
+                    </div>
+
+                    @if (belge.AdminHataliIsaretleyebilirMi)
+                    {
+                        <form method="post" asp-page-handler="Hatali" asp-route-id="@belge.Id">
+                            <label class="form-label small mb-1">Hatalı / Eksik notu (öğrenci panelinde görünür)</label>
+                            <textarea name="Not" class="form-control form-control-sm mb-2" rows="2" placeholder="ör. Kaşe okunmuyor, daha net bir tarama yükleyin.">@Model.Not</textarea>
+                            <button type="submit" class="btn btn-outline-danger btn-sm">Not ile Hatalı / Eksik Yap</button>
+                        </form>
+                    }
+                    else if (!belge.AdminOnaylayabilirMi && !belge.AdminTamamlayabilirMi && !belge.KilitliMi)
+                    {
+                        <div class="small text-muted">Bu durumdaki belge için onay adımı yok; öğrencinin düzeltilmiş belge yüklemesi beklenir.</div>
+                    }
+
+                    @if (!string.IsNullOrEmpty(belge.AdminNotu))
+                    {
+                        <div class="small mt-3" style="white-space: pre-line"><strong>Son yönetici notu:</strong> @belge.AdminNotu</div>
+                    }
+                </div>
+            </div>
+
+            <!-- Elle kontrol gerekli alanlar -->
+            @if (belge.OkunamayanAlanlar.Count > 0 || Model.KuralRaporu.Any(k => k.ElleKontrolGerekli))
+            {
+                <div class="card shadow-sm border-warning mb-4">
+                    <div class="card-header bg-warning-subtle fw-semibold">Elle Kontrol Gerekli</div>
+                    <div class="card-body small">
+                        @if (belge.OkunamayanAlanlar.Count > 0)
+                        {
+                            <div class="mb-2"><strong>Belgeden okunamayan alanlar:</strong></div>
+                            <ul class="mb-2">
+                                @foreach (var alan in belge.OkunamayanAlanlar) { <li>@alan</li> }
+                            </ul>
+                        }
+                        @foreach (var kayit in Model.KuralRaporu.Where(k => k.ElleKontrolGerekli && !string.IsNullOrEmpty(k.UyariMesaji)))
+                        {
+                            <div class="mb-1"><strong>@kayit.KuralAdi:</strong> <span style="white-space: pre-line">@kayit.UyariMesaji</span></div>
+                        }
+                    </div>
+                </div>
+            }
+
+            <!-- Kural raporu (son denetim) -->
+            <div class="card shadow-sm border-0 mb-4">
+                <div class="card-header bg-dark text-white fw-semibold">Kural Raporu</div>
+                @if (Model.KuralRaporu.Count == 0)
+                {
+                    <div class="card-body small text-muted">
+                        Kayıtlı kural raporu yok (belge okunamadıysa kurallar çalıştırılmaz).
+                        @if (belge.HataKayitlari.Count > 0)
+                        {
+                            <ul class="text-danger mt-2 mb-0">
+                                @foreach (var hata in belge.HataKayitlari) { <li style="white-space: pre-line">@hata</li> }
+                            </ul>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <ul class="list-group list-group-flush">
+                        @foreach (var kayit in Model.KuralRaporu)
+                        {
+                            bool uyari = kayit.Basarili && !string.IsNullOrEmpty(kayit.UyariMesaji);
+                            <li class="list-group-item d-flex justify-content-between align-items-start">
+                                <div>
+                                    <div class="fw-bold">@kayit.KuralAdi</div>
+                                    @if (!kayit.Basarili)
+                                    {
+                                        <span class="text-danger small" style="white-space: pre-line">@kayit.HataMesaji</span>
+                                    }
+                                    else if (uyari)
+                                    {
+                                        <span class="text-warning-emphasis small" style="white-space: pre-line">@kayit.UyariMesaji</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-success small">Kural doğrulandı.</span>
+                                    }
+                                </div>
+                                <span class="badge @(kayit.Basarili ? (uyari ? "bg-warning text-dark" : "bg-success") : "bg-danger") rounded-pill">
+                                    @(kayit.Basarili ? (uyari ? "Uyarı" : "Geçti") : "Hatalı")
+                                </span>
+                            </li>
+                        }
+                    </ul>
+                    @if (belge.HataKayitlari.Any(h => h.StartsWith("[Admin incelemesi]")))
+                    {
+                        <div class="card-body small text-danger border-top">
+                            @foreach (var hata in belge.HataKayitlari.Where(h => h.StartsWith("[Admin incelemesi]"))) { <div>@hata</div> }
+                        </div>
+                    }
+                }
+            </div>
+
+            <!-- Okunan alanlar -->
+            <div class="card shadow-sm border-0 mb-4">
+                <div class="card-header bg-dark text-white fw-semibold">Belgeden Okunan Alanlar</div>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0 small">
+                        <tbody>
+                            @foreach (var alan in Model.Alanlar)
+                            {
+                                <tr class="@(alan.Okunamadi ? "table-warning" : "")">
+                                    <th class="ps-3 fw-semibold" style="width: 40%">@alan.Ad</th>
+                                    <td>
+                                        @if (alan.Okunamadi)
+                                        {
+                                            <span class="text-warning-emphasis">okunamadı, elle kontrol gerekli</span>
+                                        }
+                                        else if (string.IsNullOrWhiteSpace(alan.Deger))
+                                        {
+                                            <span class="text-muted">(boş)</span>
+                                        }
+                                        else
+                                        {
+                                            @alan.Deger
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                            <tr class="table-light">
+                                <th class="ps-3 fw-semibold">Öğrencinin seçtiği tarih aralığı</th>
+                                <td>@belge.SecilenBaslangicTarihi.ToString("dd.MM.yyyy") - @belge.SecilenBitisTarihi.ToString("dd.MM.yyyy")</td>
+                            </tr>
+                            @if (!string.IsNullOrEmpty(belge.MuhendisBolumu))
+                            {
+                                <tr class="table-light">
+                                    <th class="ps-3 fw-semibold">Mühendisin mezun olduğu bölüm</th>
+                                    <td>@belge.MuhendisBolumu</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Yüklenen dosya -->
+        <div class="col-xl-6">
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+                    <span class="fw-semibold">Yüklenen Dosya</span>
+                    @if (Model.DosyaVarMi)
+                    {
+                        <a asp-page-handler="Dosya" asp-route-id="@belge.Id" asp-route-indir="true" class="btn btn-sm btn-light">İndir</a>
+                    }
+                </div>
+                <div class="card-body p-0">
+                    @if (!Model.DosyaVarMi)
+                    {
+                        <div class="p-3 text-muted small">Dosya diskte bulunamadı.</div>
+                    }
+                    else if (Model.GorselMi)
+                    {
+                        <img src="@Url.Page("/BelgeDetay", "Dosya", new { id = belge.Id })" alt="@belge.DosyaAdi" class="img-fluid w-100" />
+                    }
+                    else if (Model.TarayicidaAcilirMi)
+                    {
+                        <iframe src="@Url.Page("/BelgeDetay", "Dosya", new { id = belge.Id })" title="@belge.DosyaAdi" style="width: 100%; height: 85vh; border: 0"></iframe>
+                    }
+                    else
+                    {
+                        <div class="p-3 text-muted small">Word belgesi tarayıcıda gösterilemez; "İndir" ile açabilirsiniz.</div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

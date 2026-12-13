@@ -1,107 +1,212 @@
 @page
 @model AdminPanelModel
+@using StajSistemi.Modeller
 @{
     ViewData["Title"] = "Admin Yönetim Paneli";
+
+    string SekmeBasligi(string sekme) => sekme switch
+    {
+        "basvurular" => "Tüm Başvurular",
+        "tamamlandi" => $"Tamamlandı ({Model.Tamamlananlar.Count})",
+        "hesaplar"   => $"Kilitli Hesaplar ({Model.KilitliHesaplar.Count})",
+        "rapor"      => "Rapor",
+        _            => sekme
+    };
 }
 
 <div class="container-fluid py-4 px-4">
-    <!-- Üst Bar -->
+
     <div class="d-flex justify-content-between align-items-center pb-3 mb-4 border-bottom">
         <div>
             <h3 class="fw-bold text-dark mb-1">Staj Evrak Yönetim Sistemi - Yetkili Paneli</h3>
             <span class="text-muted">Hoş geldiniz, <strong>Sistem Yöneticisi</strong></span>
         </div>
-        <form method="post" asp-page-handler="Cikis">
-            <button type="submit" class="btn btn-outline-danger btn-sm fw-semibold">Güvenli Çıkış</button>
-        </form>
+        <div class="d-flex gap-2">
+            <a asp-page="/VeriSetiYukle" class="btn btn-primary btn-sm fw-semibold">Veri Seti Yükle (CSV)</a>
+            <form method="post" asp-page-handler="Cikis">
+                <button type="submit" class="btn btn-outline-danger btn-sm fw-semibold">Güvenli Çıkış</button>
+            </form>
+        </div>
     </div>
 
     @if (!string.IsNullOrEmpty(Model.BilgiMesaji))
     {
-        <div class="alert alert-info alert-dismissible fade show" role="alert">
+        <div class="alert @(Model.HataMi ? "alert-danger" : "alert-info") alert-dismissible fade show" role="alert">
             <strong>İşlem Bildirimi:</strong> @Model.BilgiMesaji
             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
         </div>
     }
 
-    <!-- Başvuru Listesi Tablosu -->
-    <div class="card shadow-sm border-0 rounded-3">
-        <div class="card-header bg-dark text-white py-3 d-flex justify-content-between align-items-center">
-            <h5 class="card-title mb-0 fw-semibold">Öğrenci Staj Evrak Listesi ve Onay Takibi</h5>
-            <span class="badge bg-primary">Toplam Öğrenci: @Model.VeriYoneticisi.OgrenciListesi.Count</span>
-        </div>
-        <div class="card-body p-0">
+    <ul class="nav nav-tabs mb-0">
+        @foreach (var sekme in AdminPanelModel.Sekmeler)
+        {
+            <li class="nav-item">
+                <a class="nav-link @(Model.Sekme == sekme ? "active fw-semibold" : "")" asp-page="/AdminPanel" asp-route-sekme="@sekme">@SekmeBasligi(sekme)</a>
+            </li>
+        }
+    </ul>
+
+    <div class="card shadow-sm border-0 border-top-0 rounded-0 rounded-bottom">
+
+        @if (Model.Sekme == "basvurular")
+        {
+            <!-- Filtre: statü, öğrenci no / ad, yükleme tarihi -->
+            <form method="get" class="row g-2 align-items-end p-3 border-bottom bg-light">
+                <input type="hidden" name="sekme" value="basvurular" />
+                <div class="col-md-2">
+                    <label class="form-label small mb-1">Statü</label>
+                    <select name="Statu" class="form-select form-select-sm">
+                        <option value="">Hepsi</option>
+                        @foreach (var durum in Enum.GetValues<BelgeStatusu>())
+                        {
+                            <option value="@durum" selected="@(Model.Statu == durum)">@durum.Metin()</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small mb-1">Öğrenci no / ad soyad</label>
+                    <input name="Arama" value="@Model.Arama" class="form-control form-control-sm" placeholder="ör. 220101001 veya Ahmet" />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small mb-1">Yükleme tarihi (başlangıç)</label>
+                    <input type="date" name="BaslangicTarihi" value="@Model.BaslangicTarihi?.ToString("yyyy-MM-dd")" class="form-control form-control-sm" />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small mb-1">Yükleme tarihi (bitiş)</label>
+                    <input type="date" name="BitisTarihi" value="@Model.BitisTarihi?.ToString("yyyy-MM-dd")" class="form-control form-control-sm" />
+                </div>
+                <div class="col-md-3 d-flex gap-2">
+                    <button type="submit" class="btn btn-sm btn-dark">Filtrele</button>
+                    <a asp-page="/AdminPanel" asp-route-sekme="basvurular" class="btn btn-sm btn-outline-secondary">Temizle</a>
+                </div>
+            </form>
+
+            <div class="px-3 py-2 small text-muted">
+                @Model.Basvurular.Count başvuru listeleniyor. Toplam öğrenci: @Model.ToplamOgrenci, belge yüklememiş: @Model.BelgesizOgrenci.
+            </div>
+
             <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0">
                     <thead class="table-light">
                         <tr>
                             <th class="ps-3">Öğrenci No</th>
                             <th>Ad Soyad</th>
-                            <th>T.C. Kimlik No</th>
+                            <th>Belge</th>
+                            <th>Yükleme Tarihi</th>
+                            <th>Okuma</th>
+                            <th>Statü</th>
+                            <th>Elle Kontrol</th>
+                            <th class="text-end pe-3"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model.Basvurular.Count == 0)
+                        {
+                            <tr><td colspan="8" class="text-center text-muted py-4">Filtreye uyan başvuru yok.</td></tr>
+                        }
+                        @foreach (var satir in Model.Basvurular)
+                        {
+                            var belge = satir.Belge;
+                            <tr>
+                                <td class="ps-3 fw-bold text-primary">@satir.Ogrenci.OgrenciNo</td>
+                                <td>@satir.Ogrenci.Ad @satir.Ogrenci.Soyad</td>
+                                <td class="small">@belge.DosyaAdi</td>
+                                <td class="small">@belge.YuklemeTarihi.ToString("dd.MM.yyyy HH:mm")</td>
+                                <td class="small">@(belge.GoruntudenOkunduMu ? "OCR" : string.IsNullOrEmpty(belge.OkumaKaynagi) ? "-" : belge.OkumaKaynagi)</td>
+                                <td><span class="badge @belge.Durum.RozetSinifi() px-3 py-2">@belge.Durum.Metin()</span></td>
+                                <td class="small">
+                                    @if (belge.OkunamayanAlanlar.Count > 0)
+                                    {
+                                        <span class="text-warning-emphasis fw-semibold">@belge.OkunamayanAlanlar.Count alan</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">-</span>
+                                    }
+                                </td>
+                                <td class="text-end pe-3">
+                                    <a asp-page="/BelgeDetay" asp-route-id="@belge.Id" class="btn btn-sm btn-outline-primary">Detay / İncele</a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        else if (Model.Sekme == "tamamlandi")
+        {
+            <!-- Tamamlandı belgeler kilitlidir: yalnızca admin kilidini açıp güncelletebilir ya da silebilir -->
+            <form method="post" asp-page-handler="Ek17" id="ek17Formu">
+                <div class="row g-2 align-items-end p-3 border-bottom bg-light">
+                    <div class="col-md-2">
+                        <label class="form-label small mb-1">Dönem</label>
+                        <input name="Donem" value="@Model.Donem" class="form-control form-control-sm" placeholder="2026-2027" required />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small mb-1">Düzenleyenin adı soyadı</label>
+                        <input name="DuzenleyenAdSoyad" value="@Model.DuzenleyenAdSoyad" class="form-control form-control-sm" required />
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small mb-1">Düzenleyenin telefonu</label>
+                        <input name="DuzenleyenTelefon" value="@Model.DuzenleyenTelefon" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-md-3">
+                        <div class="form-check mb-1">
+                            <input class="form-check-input" type="checkbox" name="HepsiSecili" value="true" id="hepsiSecili" />
+                            <label class="form-check-label small" for="hepsiSecili">Tamamlanan bütün öğrenciler</label>
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <button type="submit" class="btn btn-sm btn-success w-100" @(Model.Tamamlananlar.Count == 0 ? "disabled" : "")>Ek-17 Listesi İndir (.xlsx)</button>
+                    </div>
+                </div>
+            </form>
+
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="ps-3" style="width: 2rem"><input type="checkbox" class="form-check-input" id="tumunuSec" title="Tümünü seç" /></th>
+                            <th>Öğrenci No</th>
+                            <th>Ad Soyad</th>
                             <th>Bölüm</th>
-                            <th>Belge Statüsü</th>
-                            <th>Öğrenci Paneli</th>
+                            <th>Staj Tarihleri</th>
+                            <th>Gün</th>
+                            <th>İşletme</th>
                             <th class="text-end pe-3">Yönetici Aksiyonları</th>
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach (var ogr in Model.VeriYoneticisi.OgrenciListesi)
+                        @if (Model.Tamamlananlar.Count == 0)
                         {
-                            // Dinamik durum kontrolü
-                            string durum = AdminPanelModel.BelgeDurumlari.ContainsKey(ogr.OgrenciNo) 
-                                ? AdminPanelModel.BelgeDurumlari[ogr.OgrenciNo] 
-                                : "Taslak";
-
+                            <tr><td colspan="8" class="text-center text-muted py-4">Tamamlanan belge yok.</td></tr>
+                        }
+                        @foreach (var satir in Model.Tamamlananlar)
+                        {
+                            var belge = satir.Belge;
                             <tr>
-                                <td class="ps-3 fw-bold text-primary">@ogr.OgrenciNo</td>
-                                <td>@ogr.Ad @ogr.Soyad</td>
-                                <td><code>@ogr.TcKimlikNo</code></td>
-                                <td>@ogr.Bolum</td>
-                                <td>
-                                    @if (durum == "Tamamlandı")
-                                    {
-                                        <span class="badge bg-success px-3 py-2">Tamamlandı (Onaylı)</span>
-                                    }
-                                    else if (durum == "İnceleniyor")
-                                    {
-                                        <span class="badge bg-warning text-dark px-3 py-2">İnceleniyor (Kilidi Açık)</span>
-                                    }
-                                    else if (durum == "Silindi")
-                                    {
-                                        <span class="badge bg-danger px-3 py-2">Belge Silindi</span>
-                                    }
-                                    else
-                                    {
-                                        <span class="badge bg-secondary px-3 py-2">Beklemede / Taslak</span>
-                                    }
+                                <td class="ps-3">
+                                    <input type="checkbox" class="form-check-input secim" form="ek17Formu" name="SeciliBelgeler" value="@belge.Id"
+                                           checked="@Model.SeciliBelgeler.Contains(belge.Id)" />
                                 </td>
-                                <td>
-                                    @if (durum == "Tamamlandı")
-                                    {
-                                        <span class="text-danger small fw-bold">Kilitli (Değiştiremez)</span>
-                                    }
-                                    else
-                                    {
-                                        <span class="text-success small fw-bold">Yükleme Yapabilir</span>
-                                    }
-                                </td>
+                                <td class="fw-bold text-primary">@satir.Ogrenci.OgrenciNo</td>
+                                <td>@satir.Ogrenci.Ad @satir.Ogrenci.Soyad</td>
+                                <td class="small">@satir.Ogrenci.Bolum</td>
+                                <td class="small">@belge.BaslangicTarihi.ToString("dd.MM.yyyy") - @belge.BitisTarihi.ToString("dd.MM.yyyy")</td>
+                                <td>@belge.ToplamIsGunu</td>
+                                <td class="small">@belge.FirmaAdi</td>
                                 <td class="text-end pe-3">
                                     <div class="d-inline-flex gap-2">
-                                        <!-- Hoca Madde 3: Güncelleme (Kilidi Açma) Butonu -->
-                                        <form method="post" asp-page-handler="DurumGuncelle" class="d-inline">
-                                            <input type="hidden" name="ogrenciNo" value="@ogr.OgrenciNo" />
-                                            <input type="hidden" name="yeniDurum" value="İnceleniyor" />
-                                            <button type="submit" class="btn btn-sm btn-outline-warning" title="Öğrencinin düzenlemesi için kilidi aç">
-                                                Kilidi Aç (Sıfırla)
-                                            </button>
+                                        <a asp-page="/BelgeDetay" asp-route-id="@belge.Id" class="btn btn-sm btn-outline-primary">Detay</a>
+                                        <form method="post" asp-page-handler="BelgeKilidiniAc" class="d-inline">
+                                            <input type="hidden" name="Sekme" value="tamamlandi" />
+                                            <input type="hidden" name="belgeId" value="@belge.Id" />
+                                            <button type="submit" class="btn btn-sm btn-outline-warning" title="Belge 'İnceleniyor' olur, öğrenci yeniden yükleyebilir">Kilidi Aç</button>
                                         </form>
-
-                                        <!-- Hoca Madde 3: Belge Silme Butonu -->
-                                        <form method="post" asp-page-handler="BelgeSil" class="d-inline" onsubmit="return confirm('Bu belgenin onayını ve kaydını silmek istediğinize emin misiniz?');">
-                                            <input type="hidden" name="ogrenciNo" value="@ogr.OgrenciNo" />
-                                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Belgeyi sil">
-                                                Belgeyi Sil
-                                            </button>
+                                        <form method="post" asp-page-handler="BelgeSil" class="d-inline" onsubmit="return confirm('Bu belgeyi silmek istediğinize emin misiniz?');">
+                                            <input type="hidden" name="Sekme" value="tamamlandi" />
+                                            <input type="hidden" name="belgeId" value="@belge.Id" />
+                                            <button type="submit" class="btn btn-sm btn-outline-danger">Sil</button>
                                         </form>
                                     </div>
                                 </td>
@@ -110,6 +215,116 @@
                     </tbody>
                 </table>
             </div>
-        </div>
+        }
+        else if (Model.Sekme == "hesaplar")
+        {
+            <div class="px-3 py-2 small text-muted">
+                @Kullanici.MaksimumHataliGiris hatalı giriş denemesinden sonra kilitlenen öğrenci hesapları.
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="ps-3">Öğrenci No</th>
+                            <th>Ad Soyad</th>
+                            <th>E-posta</th>
+                            <th>Hatalı Deneme</th>
+                            <th class="text-end pe-3"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model.KilitliHesaplar.Count == 0)
+                        {
+                            <tr><td colspan="5" class="text-center text-muted py-4">Kilitli hesap yok.</td></tr>
+                        }
+                        @foreach (var ogr in Model.KilitliHesaplar)
+                        {
+                            <tr>
+                                <td class="ps-3 fw-bold text-primary">@ogr.OgrenciNo</td>
+                                <td>@ogr.Ad @ogr.Soyad</td>
+                                <td class="small">@ogr.Eposta</td>
+                                <td>@ogr.HataliGirisSayisi</td>
+                                <td class="text-end pe-3">
+                                    <form method="post" asp-page-handler="HesapKilidiniAc" class="d-inline">
+                                        <input type="hidden" name="ogrenciId" value="@ogr.Id" />
+                                        <button type="submit" class="btn btn-sm btn-outline-warning">Hesap Kilidini Aç</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        else if (Model.Sekme == "rapor")
+        {
+            <div class="row g-4 p-3">
+                <div class="col-lg-4">
+                    <h6 class="fw-bold">Statü Dağılımı</h6>
+                    <table class="table table-sm align-middle mb-2">
+                        <tbody>
+                            @foreach (var s in Model.StatuDagilimi)
+                            {
+                                int yuzde = Model.ToplamBelge == 0 ? 0 : (int)Math.Round(100.0 * s.Sayi / Model.ToplamBelge);
+                                <tr>
+                                    <td style="width: 9rem"><span class="badge @s.Durum.RozetSinifi()">@s.Durum.Metin()</span></td>
+                                    <td>
+                                        <div class="progress" style="height: 0.8rem" title="%@yuzde">
+                                            <div class="progress-bar bg-secondary" style="width: @yuzde%"></div>
+                                        </div>
+                                    </td>
+                                    <td class="text-end fw-semibold" style="width: 3rem">@s.Sayi</td>
+                                </tr>
+                            }
+                            <tr class="table-light">
+                                <td class="fw-bold">Toplam belge</td>
+                                <td></td>
+                                <td class="text-end fw-bold">@Model.ToplamBelge</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <div class="small text-muted">
+                        Süreç başarı oranı (Tamamlandı / toplam): <strong>%@Model.BasariOrani.ToString("F1")</strong><br />
+                        Belge yüklememiş öğrenci: @Model.BelgesizOgrenci / @Model.ToplamOgrenci
+                    </div>
+                </div>
+                <div class="col-lg-8">
+                    <h6 class="fw-bold">En Sık Hatalar</h6>
+                    @if (Model.EnSikHatalar.Count == 0)
+                    {
+                        <div class="text-muted small">Kayıtlı belge hatası yok.</div>
+                    }
+                    else
+                    {
+                        <table class="table table-sm align-middle">
+                            <thead class="table-light">
+                                <tr><th>#</th><th>Kural</th><th>Hata</th><th class="text-end">Belge Sayısı</th></tr>
+                            </thead>
+                            <tbody>
+                                @{ int sira = 1; }
+                                @foreach (var h in Model.EnSikHatalar)
+                                {
+                                    <tr>
+                                        <td>@(sira++)</td>
+                                        <td class="small">@h.Kural</td>
+                                        <td class="small">@h.Hata</td>
+                                        <td class="text-end fw-semibold">@h.BelgeSayisi</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    }
+                </div>
+            </div>
+        }
     </div>
 </div>
+
+@section Scripts {
+    <script>
+        // Tamamlandı sekmesi: "tümünü seç" kutusu satırdaki kutuları işaretler
+        document.getElementById('tumunuSec')?.addEventListener('change', function () {
+            document.querySelectorAll('input.secim').forEach(k => k.checked = this.checked);
+        });
+    </script>
+}
