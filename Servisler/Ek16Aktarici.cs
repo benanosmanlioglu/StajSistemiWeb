@@ -59,6 +59,10 @@ namespace StajSistemi.Servisler
             // Kurallar okunamayan alanları anahtarla tanır (hata saymaz, elle kontrol ister)
             belge.OkunamayanAnahtarlar = new HashSet<string>(analiz.OkunamayanAlanlar);
             belge.OkumaKaynagi = analiz.Kaynak; // 4.3: OCR ile okunan belgede küçük farklar uyarı olur
+            // Biçime uymayan TC (yalnızca OCR yolu) 4.3'te veri tabanıyla karşılaştırılmak üzere saklanır
+            belge.OcrHamTc = belge.GoruntudenOkunduMu && analiz.BicimeUymayanlar.TryGetValue("TcKimlikUyruk", out var hamTc)
+                ? hamTc.Trim() : string.Empty;
+            belge.TcEslesmeNotu = string.Empty;
             var alanlar = analiz.OkunanAlanlar;
             string Metin(string anahtar) => alanlar.TryGetValue(anahtar, out var d) ? d.Trim() : string.Empty;
 

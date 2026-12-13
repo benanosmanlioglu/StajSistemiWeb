@@ -114,6 +114,15 @@ namespace StajSistemi.Modeller
 
         public bool OkunamadiMi(string anahtar) => OkunamayanAnahtarlar.Contains(anahtar);
 
+        // OCR'ın okuyup biçime uymadığı için kabul etmediği "TC / uyruk" metni (ör. 10 hane). 4.3'te
+        // veri tabanındaki TC ile karşılaştırılır; en fazla 1 karakter farklıysa kayıttaki TC kabul edilir.
+        [NotMapped]
+        public string OcrHamTc { get; set; } = string.Empty;
+
+        // OCR'ın kısmen okuduğu TC veri tabanıyla eşleştiyse rapora yazılacak bilgi notu (elle kontrol istemez)
+        [NotMapped]
+        public string TcEslesmeNotu { get; set; } = string.Empty;
+
 
         public BelgeStatusu Durum { get; set; } = BelgeStatusu.Yuklendi;
         public bool KilitliMi { get; set; } = false;

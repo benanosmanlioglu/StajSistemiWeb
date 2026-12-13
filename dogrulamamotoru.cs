@@ -39,6 +39,9 @@ namespace StajSistemi.Dogrulama
 
             belge.HatalariTemizle();
 
+            // OCR'ın kısmen okuduğu TC veri tabanıyla eşleşiyorsa kurallardan önce kabul edilir (4.3)
+            OgrenciBilgiKarsilastirmaDogrulayici.OcrTcyiKayitlaEslestir(belge, ogrenci);
+
             foreach (var kural in _kurallar)
             {
                 KuralSonucu sonuc = kural.Dogrula(belge, ogrenci);

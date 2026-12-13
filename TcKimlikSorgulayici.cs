@@ -80,7 +80,18 @@ namespace StajSistemi.Dogrulama.Kurallar
             if (belgedekiTc.StartsWith("0"))
                 return KuralSonucu.HataliSonuc(KuralAdi, "T.C. Kimlik numarası '0' ile başlayamaz.");
 
-            int[] haneler = belgedekiTc.Select(c => c - '0').ToArray();
+            if (!AlgoritmayaUyarMi(belgedekiTc))
+                return KuralSonucu.HataliSonuc(KuralAdi, "Girilen T.C. Kimlik numarası resmi doğrulama algoritmasına uymuyor.");
+
+            return KuralSonucu.BasariliSonuc(KuralAdi);
+        }
+
+        // 11 haneli, 0 ile başlamayan ve 10./11. haneleri resmi algoritmaya uyan numara
+        public static bool AlgoritmayaUyarMi(string tc)
+        {
+            if (tc.Length != 11 || !Regex.IsMatch(tc, @"^[0-9]+$") || tc.StartsWith("0")) return false;
+
+            int[] haneler = tc.Select(c => c - '0').ToArray();
             int tekHaneToplam = haneler[0] + haneler[2] + haneler[4] + haneler[6] + haneler[8];
             int ciftHaneToplam = haneler[1] + haneler[3] + haneler[5] + haneler[7];
 
@@ -89,10 +100,7 @@ namespace StajSistemi.Dogrulama.Kurallar
 
             int hesaplananOnBirinciHane = haneler.Take(10).Sum() % 10;
 
-            if (haneler[9] != hesaplananOnuncuHane || haneler[10] != hesaplananOnBirinciHane)
-                return KuralSonucu.HataliSonuc(KuralAdi, "Girilen T.C. Kimlik numarası resmi doğrulama algoritmasına uymuyor.");
-
-            return KuralSonucu.BasariliSonuc(KuralAdi);
+            return haneler[9] == hesaplananOnuncuHane && haneler[10] == hesaplananOnBirinciHane;
         }
     }
 }

@@ -20,6 +20,35 @@ namespace StajSistemi.Dogrulama.Kurallar
         // OCR ile okunan değerde bu kadar karaktere kadar fark "okuma hatası olabilir" sayılır
         public const int OcrToleransKarakter = 2;
 
+        // Biçime uymadığı için okunamayan OCR TC'si kayıttaki TC'den en fazla bu kadar farklıysa kayıt kabul edilir
+        public const int OcrTcEslesmeToleransi = 1;
+
+        // Kurallardan önce çağrılır (DogrulamaMotoru): OCR TC'yi kısmen okuduysa (ör. 10 hane) ham değer kayıttaki
+        // TC ile karşılaştırılır. Kayıttaki TC algoritmaya uyuyor ve fark en fazla 1 karakterse kayıttaki TC
+        // belgeye yazılır, alan "okunamadı" olmaktan çıkar ve rapora bilgi notu düşülür. Fark büyükse dokunulmaz.
+        public static void OcrTcyiKayitlaEslestir(Ek16Belgesi belge, Ogrenci ogrenci)
+        {
+            const string anahtar = "TcKimlikUyruk";
+            if (ogrenci == null || !belge.GoruntudenOkunduMu || !belge.OkunamadiMi(anahtar) || belge.OcrHamTc.Length == 0)
+                return;
+
+            int ayrac = belge.OcrHamTc.IndexOf('/');
+            string okunanTc = Regex.Replace(ayrac < 0 ? belge.OcrHamTc : belge.OcrHamTc[..ayrac], @"\s+", "");
+            string uyruk = ayrac < 0 ? string.Empty : belge.OcrHamTc[(ayrac + 1)..].Trim();
+            string kayittakiTc = ogrenci.TcKimlikNo.Trim();
+
+            if (!TcKimlikDogrulayici.AlgoritmayaUyarMi(kayittakiTc)) return;
+            int uzaklik = DuzenlemeUzakligi(okunanTc, kayittakiTc);
+            if (uzaklik > OcrTcEslesmeToleransi) return;
+
+            belge.TcKimlikNo = kayittakiTc;
+            if (uyruk.Length > 0) belge.Uyruk = uyruk;
+            belge.OkunamayanAnahtarlar.Remove(anahtar);
+            string alanAdi = Servisler.Ek16Aktarici.AlanAdi(anahtar);
+            belge.OkunamayanAlanlar.RemoveAll(a => a.StartsWith(alanAdi, StringComparison.Ordinal));
+            belge.TcEslesmeNotu = $"T.C. kimlik no: OCR kısmen okudu, veri tabanıyla eşleşti (okunan \"{okunanTc}\", kayıtta \"{kayittakiTc}\", {uzaklik} karakter fark).";
+        }
+
         public KuralSonucu Dogrula(Ek16Belgesi belge, Ogrenci ogrenci)
         {
             if (ogrenci == null)
@@ -92,13 +121,17 @@ namespace StajSistemi.Dogrulama.Kurallar
                 uyarilar.Add("Elle kontrol gerekli (belgeden okunamadı): " + string.Join(", ", elleKontrol) + ".");
             uyarilar.AddRange(ocrSupheli);
 
+            // Bilgi notları raporda görünür ama elle kontrol istemez (ör. OCR'ın kısmen okuduğu TC kayıtla eşleşti)
+            var bilgiNotlari = new List<string>();
+            if (belge.TcEslesmeNotu.Length > 0) bilgiNotlari.Add("Bilgi: " + belge.TcEslesmeNotu);
+
             if (hatalar.Count > 0)
-                return KuralSonucu.HataliSonuc(KuralAdi, string.Join("\n", hatalar.Concat(uyarilar).Select(h => "• " + h)));
-            if (uyarilar.Count == 0)
+                return KuralSonucu.HataliSonuc(KuralAdi, string.Join("\n", hatalar.Concat(uyarilar).Concat(bilgiNotlari).Select(h => "• " + h)));
+            if (uyarilar.Count == 0 && bilgiNotlari.Count == 0)
                 return KuralSonucu.BasariliSonuc(KuralAdi);
 
-            var sonuc = KuralSonucu.UyariSonucu(KuralAdi, string.Join("\n", uyarilar.Select(u => "• " + u)));
-            sonuc.ElleKontrolGerekli = true;
+            var sonuc = KuralSonucu.UyariSonucu(KuralAdi, string.Join("\n", uyarilar.Concat(bilgiNotlari).Select(u => "• " + u)));
+            sonuc.ElleKontrolGerekli = uyarilar.Count > 0;
             return sonuc;
         }
 
