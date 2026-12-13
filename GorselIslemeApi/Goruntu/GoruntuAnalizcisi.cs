@@ -128,9 +128,10 @@ namespace GorselIslemeApi.Goruntu
 
         // Sağlık yardım statüsü kutuları, kaşe/imza ve onay kısımları (mürekkep oranına göre).
         // kelimeler: bu bölgelerdeki basılı şablon yazısını maskelemek için (sayfa koordinatında).
-        // onaylarOlculsun false ise (kelime kutusu yok, şablon yazısı ayrılamaz) onaylar "okunamadı" kalır.
+        // kelimeKutulariVar false ise (fotoğraf, şablon yazısı ayrılamaz) onaylarda yalnızca şablondaki
+        // doldurma yerlerine bakılır; doldurma yeri tanımlı değilse onay "okunamadı" kalır.
         public void KutuVeOnaylariOku(Mat gri, List<TespitEdilenTablo> tablolar, List<SayfaKelimesi> kelimeler, AnalizSonucu sonuc,
-                                      bool onaylarOlculsun = true)
+                                      bool kelimeKutulariVar = true)
         {
             var esik = _sablon.Goruntu;
             using var murekkep = SayfaKalibrasyonu.MurekkepMaskesi(gri, esik);
@@ -149,11 +150,17 @@ namespace GorselIslemeApi.Goruntu
                     if (kutular[i]) sonuc.IsaretliKutular.Add($"{kutuAyari.Anahtar}.{i + 1}");
 
             // 3) Kaşe/imza ve onay kısımları: basılı şablon yazısı maskelenir, kalan mürekkebe bakılır
+            // Kaşe hücresindeki "İmza / Kaşe" yazısı fotoğrafta maskelenemese de eşiğin çok altında kalır (≈0,01)
             sonuc.ImzaKase.KaseImzaVar = BolgeDoluMu(murekkep, tablolar, kelimeler, _sablon.KaseBolgesi, esik.KaseMurekkepEsigi);
-            if (onaylarOlculsun)
+            if (kelimeKutulariVar)
             {
                 sonuc.ImzaKase.OgrenciOnayiDolu = BolgeDoluMu(murekkep, tablolar, kelimeler, _sablon.OgrenciOnayBolgesi, esik.OnayMurekkepEsigi);
                 sonuc.ImzaKase.DanismanOnayiDolu = BolgeDoluMu(murekkep, tablolar, kelimeler, _sablon.DanismanOnayBolgesi, esik.OnayMurekkepEsigi);
+            }
+            else
+            {
+                sonuc.ImzaKase.OgrenciOnayiDolu = DoldurmaYeriDoluMu(murekkep, tablolar, _sablon.OgrenciOnayBolgesi, esik.OnayMurekkepEsigi);
+                sonuc.ImzaKase.DanismanOnayiDolu = DoldurmaYeriDoluMu(murekkep, tablolar, _sablon.DanismanOnayBolgesi, esik.OnayMurekkepEsigi);
             }
 
             if (sonuc.ImzaKase.KaseImzaVar == null) sonuc.OkunamayanAlanlar.Add("KaseImza");
@@ -175,6 +182,19 @@ namespace GorselIslemeApi.Goruntu
                 .Select(k => new Rect(k.Bolge.X - pay, k.Bolge.Y - pay, k.Bolge.Width + 2 * pay, k.Bolge.Height + 2 * pay));
 
             return MurekkepAnalizi.Oran(murekkep, bolge, sablonYazilari) >= esikDegeri;
+        }
+
+        // Fotoğraf yolu: doldurma yerlerinden herhangi birindeki mürekkep oranı eşiği geçerse bölge doludur
+        private bool? DoldurmaYeriDoluMu(Mat murekkep, List<TespitEdilenTablo> tablolar, BolgeAyari ayar, double esikDegeri)
+        {
+            var hucre = HucreBul(tablolar, ayar);
+            if (hucre == null || ayar.DoldurmaYerleri.Count == 0) return null;
+
+            var bolge = SayfaKalibrasyonu.Daralt(SayfaKalibrasyonu.AltBolge(hucre.Value, ayar), _sablon.Goruntu.HucreKenarPayiPx);
+            return ayar.DoldurmaYerleri
+                .Select(y => new Rect(bolge.X + (int)(bolge.Width * y.X), bolge.Y + (int)(bolge.Height * y.Y),
+                                      Math.Max(1, (int)(bolge.Width * y.Genislik)), Math.Max(1, (int)(bolge.Height * y.Yukseklik))))
+                .Any(r => MurekkepAnalizi.Oran(murekkep, r) >= esikDegeri);
         }
 
         // Şablondaki tablo/satır/sütun adresine karşılık gelen hücre

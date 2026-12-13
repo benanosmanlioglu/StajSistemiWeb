@@ -62,8 +62,11 @@ namespace GorselIslemeApi.Goruntu
 
             if (kutular.Count != beklenenSayi) return null;
 
+            // Resmi formda kutular alt alta dizilidir (1-☐ … 6-☐): dikey yayılım büyükse yukarıdan aşağıya,
+            // değilse soldan sağa numaralanır
+            bool altAlta = kutular.Max(k => k.Y) - kutular.Min(k => k.Y) > kutular.Max(k => k.X) - kutular.Min(k => k.X);
             return kutular
-                .OrderBy(k => k.X)
+                .OrderBy(k => altAlta ? k.Y : k.X)
                 .Select(k =>
                 {
                     int pay = Math.Max(2, k.Width / 4); // kutu çerçevesi sayılmasın

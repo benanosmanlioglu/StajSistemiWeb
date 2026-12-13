@@ -118,9 +118,9 @@ namespace GorselIslemeApi.Okuyucular
                 }
             }
 
-            // 4) Kutular ve kaşe (mürekkep oranı; eşikler sablon.json'da). Kelime kutusu istenmediği için
-            //    onay kısımlarındaki basılı şablon yazısı ayrılamaz; onaylar "okunamadı" (elle kontrol) olur.
-            _analizci.KutuVeOnaylariOku(duz, tablolar, new List<SayfaKelimesi>(), sonuc, onaylarOlculsun: false);
+            // 4) Kutular, kaşe ve onaylar (mürekkep oranı; eşikler sablon.json'da). Kelime kutusu istenmediği için
+            //    onay kısımlarındaki basılı şablon yazısı ayrılamaz; onaylarda yalnızca doldurma yerlerine bakılır.
+            _analizci.KutuVeOnaylariOku(duz, tablolar, new List<SayfaKelimesi>(), sonuc, kelimeKutulariVar: false);
             return sonuc;
         }
     }

@@ -68,12 +68,21 @@
     "OgrenciOnayBolgesi": {
       "Tablo": 3, "Satir": 0, "Sutun": 0,
       "X": 0, "Y": 0, "Genislik": 1, "Yukseklik": 1,
-      "SablonMetni": "Belge üzerindeki bilgilerin doğru olduğunu bildirir, staj yapacağım firmanın iş yeri kurallarına uyacağımı, öğrencilik sıfatına yakışmayan hiçbir eylem ve fiilde bulunmayacağıma, üniversitem ve fakültem adına iyi bir çalışma sergileyeceğimi arz ederim Tarih: İmza:"
+      "SablonMetni": "Belge üzerindeki bilgilerin doğru olduğunu bildirir, staj yapacağım firmanın iş yeri kurallarına uyacağımı, öğrencilik sıfatına yakışmayan hiçbir eylem ve fiilde bulunmayacağıma, üniversitem ve fakültem adına iyi bir çalışma sergileyeceğimi arz ederim Tarih: İmza:",
+      "DoldurmaYerleri": [
+        { "X": 0.13, "Y": 0.62, "Genislik": 0.27, "Yukseklik": 0.32 },
+        { "X": 0.53, "Y": 0.66, "Genislik": 0.44, "Yukseklik": 0.28 }
+      ]
     },
     "DanismanOnayBolgesi": {
       "Tablo": 3, "Satir": 0, "Sutun": 1,
       "X": 0, "Y": 0, "Genislik": 1, "Yukseklik": 1,
-      "SablonMetni": "Adı: Soyadı: Tarih: İmza:"
+      "SablonMetni": "Adı: Soyadı: Tarih: İmza:",
+      "DoldurmaYerleri": [
+        { "X": 0.14, "Y": 0.04, "Genislik": 0.83, "Yukseklik": 0.36 },
+        { "X": 0.12, "Y": 0.55, "Genislik": 0.24, "Yukseklik": 0.39 },
+        { "X": 0.50, "Y": 0.50, "Genislik": 0.47, "Yukseklik": 0.44 }
+      ]
     },
 
     "Goruntu": {
@@ -87,6 +96,7 @@
       "TabloMinGenislikOrani": 0.5,
       "HucreMinPx": 15,
       "SatirToleransPx": 12,
+      "KomsuHucreAraligiPx": 13,
       "HucreKenarPayiPx": 4,
       "TabloBulanikCekirdekPx": 5,
       "IzgaraBirlestirmePx": 3,
@@ -94,14 +104,14 @@
       "OcrHucreBuyutme": 2.5,
       "OcrKesitAraligiPx": 40,
       "OcrNumaraSutunuPx": 120,
-      "MurekkepGriEsigi": 160,
+      "MurekkepGriEsigi": 140,
       "KelimeMaskePayiPx": 3,
-      "DoluAlanMurekkepEsigi": 0.01,
+      "DoluAlanMurekkepEsigi": 0.003,
       "KaseMurekkepEsigi": 0.02,
       "OnayMurekkepEsigi": 0.006,
       "KutuMinPx": 8,
       "KutuMaksPx": 45,
-      "KutuIsaretEsigi": 0.12,
+      "KutuIsaretEsigi": 0.25,
       "MetinliPdfMinHarf": 30
     }
   }

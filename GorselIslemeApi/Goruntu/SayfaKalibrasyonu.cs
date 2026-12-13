@@ -159,23 +159,44 @@ namespace GorselIslemeApi.Goruntu
             foreach (var tablo in tablolar)
             {
                 var icindekiler = hucreler.Where(h => tablo.Cerceve.Contains(Merkez(h))).OrderBy(h => h.Y).ToList();
-                tablo.Satirlar = SatirlaraAyir(icindekiler, esik.SatirToleransPx);
+                tablo.Satirlar = SatirlaraAyir(icindekiler, esik);
             }
 
             return tablolar;
         }
 
-        // Üst kenarı birbirine yakın hücreler aynı satırdır; satır içinde soldan sağa sıralanır
-        private static List<List<Rect>> SatirlaraAyir(List<Rect> hucreler, int tolerans)
+        // Hücreler soldan sağa zincirlenerek satırlara ayrılır: bir hücre, sağ kenarı kendi sol kenarına
+        // bitişik ve üst kenarı kendisininkine yakın olan hücrenin satırına eklenir. Kâğıt fotoğrafında
+        // perspektif yüzünden satırın iki ucu arasında 20 px'e yakın fark olur; komşu hücreler arasında ise
+        // fark küçüktür. Satırın solunda birden çok satırı kaplayan (birleşik) hücre varsa o hücre bu satırın
+        // da başına eklenir, böylece sütun numaraları şablondakiyle aynı kalır.
+        private static List<List<Rect>> SatirlaraAyir(List<Rect> hucreler, GoruntuEsikleri esik)
         {
+            int aralik = esik.KomsuHucreAraligiPx;
+            bool Bitisik(Rect sol, Rect sag) => Math.Abs(sag.X - sol.Right) <= aralik;
+
             var satirlar = new List<List<Rect>>();
-            foreach (var h in hucreler.OrderBy(h => h.Y))
+            foreach (var h in hucreler.OrderBy(h => h.X))
             {
-                var satir = satirlar.LastOrDefault();
-                if (satir != null && Math.Abs(satir[0].Y - h.Y) <= tolerans) satir.Add(h);
-                else satirlar.Add(new List<Rect> { h });
+                var satir = satirlar.FirstOrDefault(s => Bitisik(s[^1], h) && Math.Abs(s[^1].Y - h.Y) <= esik.SatirToleransPx);
+                if (satir != null)
+                {
+                    satir.Add(h);
+                    continue;
+                }
+
+                var yeni = new List<Rect> { h };
+                for (var ilk = h; ;)
+                {
+                    int ortaY = ilk.Y + ilk.Height / 2;
+                    var birlesik = hucreler.Where(s => Bitisik(s, ilk) && s.Y < ortaY && s.Bottom > ortaY).Cast<Rect?>().FirstOrDefault();
+                    if (birlesik == null) break;
+                    ilk = birlesik.Value;
+                    yeni.Insert(0, ilk);
+                }
+                satirlar.Add(yeni);
             }
-            return satirlar.Select(s => s.OrderBy(h => h.X).ToList()).ToList();
+            return satirlar.OrderBy(s => s.Average(h => h.Y + h.Height / 2.0)).ToList();
         }
 
         public static Point Merkez(Rect r) => new(r.X + r.Width / 2, r.Y + r.Height / 2);

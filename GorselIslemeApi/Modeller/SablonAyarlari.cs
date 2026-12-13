@@ -51,6 +51,20 @@ namespace GorselIslemeApi.Modeller
 
         // Bölgede basılı olan şablon metni (ör. "İmza / Kaşe"); mürekkep ölçülürken maskelenir
         public string SablonMetni { get; set; } = string.Empty;
+
+        // Fotoğrafta (OCR yolu) kelime kutusu olmadığı için şablon metni maskelenemez. Bu durumda yalnızca
+        // basılı yazının bulunmadığı doldurma yerlerine (imza, tarih, ad yazılan boşluklar) bakılır.
+        // Oranlar Daralt'ılmış bölgeye göredir (0-1). Liste boşsa bölge fotoğrafta "okunamadı" kalır.
+        public List<OranselAlan> DoldurmaYerleri { get; set; } = new();
+    }
+
+    // Bir bölgenin içinde oransal (0-1) alt dikdörtgen
+    public class OranselAlan
+    {
+        public double X { get; set; }
+        public double Y { get; set; }
+        public double Genislik { get; set; } = 1;
+        public double Yukseklik { get; set; } = 1;
     }
 
     public class KutuGrubuAyari : BolgeAyari
@@ -75,6 +89,8 @@ namespace GorselIslemeApi.Modeller
         public double TabloMinGenislikOrani { get; set; } = 0.5;
         public int HucreMinPx { get; set; } = 15;
         public int SatirToleransPx { get; set; } = 12;
+        // Aynı satırdaki iki komşu hücre arasındaki en büyük boşluk (aradaki çizgi kalınlığı)
+        public int KomsuHucreAraligiPx { get; set; } = 13;
         public int HucreKenarPayiPx { get; set; } = 4;
 
         // Telefon/ekran fotoğraflarındaki ince desen (moiré) çizgi sanılmasın diye
@@ -91,17 +107,20 @@ namespace GorselIslemeApi.Modeller
         public int OcrKesitAraligiPx { get; set; } = 40;
         public int OcrNumaraSutunuPx { get; set; } = 120;
 
-        // Mürekkep: gri değeri bu eşiğin altındaki pikseller mürekkep sayılır
-        public int MurekkepGriEsigi { get; set; } = 160;
+        // Mürekkep: gri değeri bu eşiğin altındaki pikseller mürekkep sayılır. Kâğıt fotoğraflarında
+        // gölgeli kâğıt ve arkadaki sayfadan geçen silik yazı 150-170 arasındadır; bunlar sayılmasın diye 140
+        public int MurekkepGriEsigi { get; set; } = 140;
         public int KelimeMaskePayiPx { get; set; } = 3;
-        public double DoluAlanMurekkepEsigi { get; set; } = 0.01;
+        // Fotoğraflarda boş hücre 0, en az mürekkepli dolu hücre (tek harf "H") 0,006
+        public double DoluAlanMurekkepEsigi { get; set; } = 0.003;
         public double KaseMurekkepEsigi { get; set; } = 0.02;
         public double OnayMurekkepEsigi { get; set; } = 0.006;
 
         // Onay kutuları
         public int KutuMinPx { get; set; } = 8;
         public int KutuMaksPx { get; set; } = 45;
-        public double KutuIsaretEsigi { get; set; } = 0.12;
+        // Kutu içi mürekkep oranı: fotoğraflarda boş kutu 0, işaretli kutu 0,45-0,55
+        public double KutuIsaretEsigi { get; set; } = 0.25;
 
         // Metinli PDF sayılması için ilk sayfadaki en az harf sayısı
         public int MetinliPdfMinHarf { get; set; } = 30;
