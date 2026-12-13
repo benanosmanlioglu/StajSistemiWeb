@@ -20,6 +20,10 @@ builder.Services.AddSingleton<BelgeDosyaDeposu>();
 builder.Configuration.AddJsonFile("tatiller.json", optional: false, reloadOnChange: false);
 builder.Services.AddSingleton(TatilTakvimi.AyarlardanOku(builder.Configuration));
 
+// Resmi Ek-17 listesi ClosedXML ile şablondan üretilir; şablon yolu appsettings.json'da (proje klasörüne göre)
+builder.Services.AddSingleton(new Ek17Uretici(Path.Combine(builder.Environment.ContentRootPath,
+    builder.Configuration["Ek17:SablonYolu"] ?? Path.Combine("Ornekler", "ek17_resmi_bos.xlsx"))));
+
 // Görüntü işleme API'si (ayrı proje: GorselIslemeApi) HttpClient ile çağrılır; adres appsettings.json'da
 builder.Services.AddHttpClient<GorselIslemeIstemcisi>(istemci =>
 {
