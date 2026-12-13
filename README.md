@@ -56,7 +56,9 @@ Ardından tarayıcıda http://localhost:5037 adresini açın. SQLite veritabanı
 1. Yönetici e-postası ve user-secrets'a girdiğiniz parola ile giriş yapın.
 2. Admin panelinde **Veri Seti Yükle (CSV)** düğmesine tıklayın.
 3. Öğrenci listesini seçip yükleyin (örnek: `ogrenciler.csv`). Sütunlar `;` ile ayrılır, ilk satır
-   başlıktır: `id;eposta;parolaozeti;tckimlikno;ogrencino;ad;soyad;...`
+   başlıktır: `id;eposta;parolaozeti;tckimlikno;ogrencino;ad;soyad;...`. Son sütun
+   (`saglikyardimistatusu`) Ek-16'daki sağlık yardım statüsüdür ve 1-6 arası bir rakam olmalıdır.
+   Hatalı satırlar atlanır ve sayfada listelenir; örnek: `ogrenciler_hatali.csv`.
 4. Öğrenciler öğrenci numarası ya da e-posta adresi ve CSV'deki parolalarıyla giriş yapar.
 
 Örnek Ek-16 belgeleri ve resmi Ek-17 şablonu `Ornekler/` klasöründedir.
