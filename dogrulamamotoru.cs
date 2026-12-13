@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using StajSistemi.Modeller;
 using StajSistemi.Dogrulama.Kurallar;
 
@@ -8,16 +9,21 @@ namespace StajSistemi.Dogrulama
 {
     public class DogrulamaMotoru
     {
-        // Polymorphism: Ortak sözleşmeye (IKuralDenetleyici) uyan tüm sınıflar tek listede tutulur
+        
         private readonly List<IKuralDenetleyici> _kurallar;
 
-        public DogrulamaMotoru()
+        // Tatil listesi tatiller.json'dan okunur (TatilTakvimi) ve tarih kuralına verilir
+        public DogrulamaMotoru(TatilTakvimi tatilTakvimi)
         {
             _kurallar = new List<IKuralDenetleyici>
             {
                 new TcKimlikDogrulayici(),
-                new StajTarihDogrulayici(),
-                new MuhendisUnvanDogrulayici()
+                new OgrenciBilgiKarsilastirmaDogrulayici(),
+                new StajTarihDogrulayici(tatilTakvimi.Tarihler),
+                new HaftaSonuTutarlilikDogrulayici(),
+                new IsverenOnayDogrulayici(),
+                new IletisimBilgisiDogrulayici(),
+                new OgretimYiliDogrulayici()
             };
         }
 
@@ -45,7 +51,9 @@ namespace StajSistemi.Dogrulama
                 }
             }
 
-            if (genelBasarili)
+            // Elle kontrol isteyen bir kural varsa (okunamayan alan, OCR okuma hatası şüphesi)
+            // belge otomatik onaylanmaz; "İnceleniyor" kalır, admin elle inceleyip onaylar
+            if (genelBasarili && !sonuclar.Any(s => s.ElleKontrolGerekli))
             {
                 belge.BelgeyiOnayla();
             }

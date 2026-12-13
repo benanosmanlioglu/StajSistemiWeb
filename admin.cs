@@ -5,8 +5,9 @@ namespace StajSistemi.Modeller
 {
     public class Yonetici : Kullanici
     {
+        // EF Core için boş constructor
+        private Yonetici() { }
 
-        // Kurucu Metot (Constructor)
         public Yonetici(
             int id,
             string eposta,

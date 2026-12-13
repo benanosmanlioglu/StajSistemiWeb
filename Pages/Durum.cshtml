@@ -1,0 +1,17 @@
+@page "{kod:int}"
+@{
+    ViewData["Title"] = "Hata";
+    int kod = Convert.ToInt32(RouteData.Values["kod"]);
+    string mesaj = kod switch
+    {
+        403 => "Bu sayfaya erişim yetkiniz yok.",
+        404 => "Aradığınız sayfa bulunamadı.",
+        _   => "Bir hata oluştu."
+    };
+}
+
+<div class="text-center py-5">
+    <h1 class="display-4 fw-bold">@kod</h1>
+    <p class="lead">@mesaj</p>
+    <a asp-page="/Index" class="btn btn-primary">Ana sayfaya dön</a>
+</div>

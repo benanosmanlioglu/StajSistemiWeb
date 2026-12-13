@@ -1,7 +1,7 @@
 ﻿@page
 @model IndexModel
 @{
-    ViewData["Title"] = "Giriş & Kayıt - Staj Evrak Portalı";
+    ViewData["Title"] = "Giriş - Staj Evrak Portalı";
 }
 
 <div class="container py-5">
@@ -12,128 +12,32 @@
                 <h6 class="text-secondary">Yazılım Mühendisliği Staj Evrak Yönetim Sistemi</h6>
             </div>
 
-            @if (!string.IsNullOrEmpty(Model.BasariMesaji))
-            {
-                <div class="alert alert-success shadow-sm mb-3" role="alert">
-                    @Model.BasariMesaji
-                </div>
-            }
-
             <div class="card shadow-sm border-0 rounded-4">
-                <!-- Sekme Başlıkları -->
-                <div class="card-header bg-white border-0 pt-3 px-4">
-                    <ul class="nav nav-pills nav-fill" id="authTab" role="tablist">
-                        <li class="nav-item" role="presentation">
-                            <button class="nav-link fw-bold @(Model.AktifSekme == "giris" ? "active" : "")" 
-                                    id="giris-tab" data-bs-toggle="pill" data-bs-target="#giris" type="button" role="tab">Giriş Yap</button>
-                        </li>
-                        <li class="nav-item" role="presentation">
-                            <button class="nav-link fw-bold @(Model.AktifSekme == "kayit" ? "active" : "")" 
-                                    id="kayit-tab" data-bs-toggle="pill" data-bs-target="#kayit" type="button" role="tab">Hesap Oluştur</button>
-                        </li>
-                    </ul>
-                </div>
-
                 <div class="card-body p-4">
-                    <div class="tab-content" id="authTabContent">
-                        
-                        <!-- 1. GİRİŞ YAP SEKME FORMU -->
-                        <div class="tab-pane fade @(Model.AktifSekme == "giris" ? "show active" : "")" id="giris" role="tabpanel">
-                            @if (!string.IsNullOrEmpty(Model.GirisHataMesaji))
-                            {
-                                <div class="alert alert-danger shadow-sm py-2 px-3 small mb-3" role="alert">
-                                    @Model.GirisHataMesaji
-                                </div>
-                            }
+                    @if (!string.IsNullOrEmpty(Model.GirisHataMesaji))
+                    {
+                        <div class="alert alert-danger shadow-sm py-2 px-3 small mb-3" role="alert">
+                            @Model.GirisHataMesaji
+                        </div>
+                    }
 
-                            <form method="post" asp-page-handler="Giris">
-                                <div class="mb-3">
-                                    <label class="form-label fw-semibold">Öğrenci No / E-Posta / Admin</label>
-                                    <input type="text" name="GirisKimlik" value="@Model.GirisKimlik" class="form-control" placeholder="Örn: 220101001 veya admin" required />
-                                </div>
-
-                                <div class="mb-4">
-                                    <label class="form-label fw-semibold">Şifre</label>
-                                    <input type="password" name="Sifre" class="form-control" placeholder="••••••••" required />
-                                </div>
-
-                                <div class="d-grid mb-3">
-                                    <button type="submit" class="btn btn-primary btn-lg fw-bold">Sisteme Giriş Yap</button>
-                                </div>
-                            </form>
+                    <form method="post" asp-page-handler="Giris">
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Öğrenci No / E-Posta / Admin</label>
+                            <input type="text" name="GirisKimlik" value="@Model.GirisKimlik" class="form-control" placeholder="Öğrenci no veya e-posta (Örn: 220101001)" required />
                         </div>
 
-                        <!-- 2. KAYIT OL SEKME FORMU -->
-                        <div class="tab-pane fade @(Model.AktifSekme == "kayit" ? "show active" : "")" id="kayit" role="tabpanel">
-                            @if (!string.IsNullOrEmpty(Model.KayitHataMesaji))
-                            {
-                                <div class="alert alert-danger shadow-sm py-2 px-3 small mb-3" role="alert">
-                                    @Model.KayitHataMesaji
-                                </div>
-                            }
-
-                            <form method="post" asp-page-handler="KayitOl">
-                                <div class="row g-2 mb-2">
-                                    <div class="col-6">
-                                        <label class="form-label small fw-semibold">Öğrenci No *</label>
-                                        <input type="text" name="YeniOgrenciNo" value="@Model.YeniOgrenciNo" class="form-control form-control-sm" placeholder="220101000" required />
-                                    </div>
-                                    <div class="col-6">
-                                        <label class="form-label small fw-semibold">Uyruk *</label>
-                                        <select name="YeniUyruk" class="form-select form-select-sm" required>
-                                            <option value="T.C." selected="@(Model.YeniUyruk == "T.C.")">T.C. Vatandaşı</option>
-                                            <option value="Yabancı" selected="@(Model.YeniUyruk == "Yabancı")">Yabancı Uyruklu</option>
-                                        </select>
-                                    </div>
-                                </div>
-
-                                <div class="mb-2">
-                                    <label class="form-label small fw-semibold">T.C. / Yabancı Kimlik No (11 Haneli) *</label>
-                                    <input type="text" name="YeniTcNo" value="@Model.YeniTcNo" maxlength="11" class="form-control form-control-sm" placeholder="T.C. veya 99 ile başlayan YKN" required />
-                                    <div class="form-text small text-muted" style="font-size: 0.72rem;">
-                                        T.C. için 0 ile başlayamaz; Yabancı uyruk için 99 ile başlamalıdır.
-                                    </div>
-                                </div>
-
-                                <div class="row g-2 mb-2">
-                                    <div class="col-6">
-                                        <label class="form-label small fw-semibold">Ad *</label>
-                                        <input type="text" name="YeniAd" value="@Model.YeniAd" class="form-control form-control-sm" required />
-                                    </div>
-                                    <div class="col-6">
-                                        <label class="form-label small fw-semibold">Soyad *</label>
-                                        <input type="text" name="YeniSoyad" value="@Model.YeniSoyad" class="form-control form-control-sm" required />
-                                    </div>
-                                </div>
-
-                                <div class="mb-2">
-                                    <label class="form-label small fw-semibold">E-Posta Adresi</label>
-                                    <input type="email" name="YeniEposta" value="@Model.YeniEposta" class="form-control form-control-sm" placeholder="ogrenci@kocaeli.edu.tr" />
-                                </div>
-
-                                <div class="mb-2">
-                                    <label class="form-label small fw-semibold">Telefon Numarası</label>
-                                    <input type="tel" name="YeniTelefon" value="@Model.YeniTelefon" class="form-control form-control-sm" placeholder="05XXXXXXXXX" />
-                                </div>
-
-                                <div class="mb-3">
-                                    <label class="form-label small fw-semibold">Belirleyeceğiniz Şifre *</label>
-                                    <input type="password" name="YeniSifre" class="form-control form-control-sm" placeholder="En az 6 karakter" required />
-                                </div>
-
-                                <div class="d-grid">
-                                    <button type="submit" class="btn btn-success fw-bold">Kaydı Tamamla</button>
-                                </div>
-                            </form>
+                        <div class="mb-4">
+                            <label class="form-label fw-semibold">Şifre</label>
+                            <input type="password" name="Sifre" class="form-control" placeholder="••••••••" required />
                         </div>
 
-                    </div>
+                        <div class="d-grid mb-3">
+                            <button type="submit" class="btn btn-primary btn-lg fw-bold">Sisteme Giriş Yap</button>
+                        </div>
+                    </form>
                 </div>
-            </div>
-
-            <div class="text-center mt-3 text-muted small">
-                Varsayılan Admin Girişi: <code>admin</code> / <code>admin123</code>
             </div>
         </div>
     </div>
-</div>
+</div> 

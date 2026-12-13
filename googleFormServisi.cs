@@ -32,7 +32,7 @@ namespace StajSistemi.Modeller
         };
 
         
-       //  Sistem URL'nin geçerli olup olmadığını kontrol eder.
+      
          
         
         public bool UrlGecerliMi(string formUrl, out string uyariMesaji)
@@ -61,7 +61,7 @@ namespace StajSistemi.Modeller
 
         
        
-        // belgedeki bilgiler Google Form sütunlarına otomatik olarak aktarır vekaydeder.
+        
         
         public bool FormuOtomatikDoldur(
             string formUrl,
@@ -97,7 +97,7 @@ namespace StajSistemi.Modeller
             aktarilanVeri.Add("OgretimYili", ogrenci.Ek16TeslimYili ?? "2025-2026");
             aktarilanVeri.Add("Eposta", ogrenci.Eposta ?? "");
             aktarilanVeri.Add("TelefonNo", ogrenci.Telefon ?? "");
-            aktarilanVeri.Add("SaglikYardimiStatusu", ogrenci.SaglikSigortasiVarMi ? "Evet" : "Hayır");
+            aktarilanVeri.Add("SaglikYardimiStatusu", ogrenci.SaglikYardimStatusu.ToString());
 
             aktarilanVeri.Add("FirmaAdi", firma?.FirmaAdi ?? "Belirtilmedi");
             aktarilanVeri.Add("StajBaslangicTarihi", belge.BaslangicTarihi.ToString("yyyy-MM-dd"));

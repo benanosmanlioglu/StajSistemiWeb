@@ -5,22 +5,25 @@ namespace StajSistemi.Modeller
 {
     public class Ogrenci : Kullanici
     {
-        public string TcKimlikNo { get; private set; }
-        public string OgrenciNo { get; private set; }
-        public string Ad { get; private set; }
-        public string Soyad { get; private set; }
-        public string Uyruk { get; private set; }
-        public string Bolum { get; private set; }
+        public string TcKimlikNo { get; private set; } = string.Empty;
+        public string OgrenciNo { get; private set; } = string.Empty;
+        public string Ad { get; private set; } = string.Empty;
+        public string Soyad { get; private set; } = string.Empty;
+        public string Uyruk { get; private set; } = string.Empty;
+        public string Bolum { get; private set; } = string.Empty;
         public DateTime DogumTarihi { get; private set; }
-        public string Adres { get; private set; }
-        public string Telefon { get; private set; }
+        public string Adres { get; private set; } = string.Empty;
+        public string Telefon { get; private set; } = string.Empty;
         public int TamamlananStajGunu { get; private set; }
-        public bool SaglikSigortasiVarMi { get; private set; }
-        public string Ek16TeslimYili { get; private set; }
+        // Resmi Ek-16'daki sağlık yardım statüsü (1-6)
+        public int SaglikYardimStatusu { get; private set; }
+        public string Ek16TeslimYili { get; private set; } = string.Empty;
 
-        public List<Ek16Belgesi> YuklenenBelgeler { get; private set; }
+        public List<Ek16Belgesi> YuklenenBelgeler { get; private set; } = new();
 
-        //yapıcı fonk
+        // EF Core için: dışarıdan çağrılmaz, sadece veritabanından nesne oluşturulurken kullanılır.
+        private Ogrenci() { }
+
         public Ogrenci(
             int id,
             string eposta,
@@ -36,7 +39,7 @@ namespace StajSistemi.Modeller
             string telefon,
             string ek16TeslimYili,
             int tamamlananStajGunu,
-            bool saglikSigortasiVarMi
+            int saglikYardimStatusu
         ) : base(id, eposta, parolaOzeti, "Ogrenci")
         {
             this.TcKimlikNo = tcKimlikNo;
@@ -50,11 +53,11 @@ namespace StajSistemi.Modeller
             this.Telefon = telefon;
             this.Ek16TeslimYili = ek16TeslimYili;
             this.TamamlananStajGunu = tamamlananStajGunu; 
-            this.SaglikSigortasiVarMi = saglikSigortasiVarMi;
+            this.SaglikYardimStatusu = saglikYardimStatusu;
             this.YuklenenBelgeler = new List<Ek16Belgesi>();
         }
 
-        // Belge yükleme metodu
+       
         public void BelgeYukle(Ek16Belgesi yeniBelge)
         {
             if (this.KilitliMi)
@@ -70,7 +73,7 @@ namespace StajSistemi.Modeller
             }
         }
 
-        // staj gununu artırma
+       
          public void StajGunuEkle(int gunSayisi)
         {
             if (gunSayisi > 0)

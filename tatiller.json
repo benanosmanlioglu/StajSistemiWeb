@@ -1,0 +1,32 @@
+{
+  "ResmiTatiller": [
+    { "Tarih": "2026-01-01", "Ad": "Yılbaşı" },
+    { "Tarih": "2026-03-20", "Ad": "Ramazan Bayramı 1. gün" },
+    { "Tarih": "2026-03-21", "Ad": "Ramazan Bayramı 2. gün" },
+    { "Tarih": "2026-03-22", "Ad": "Ramazan Bayramı 3. gün" },
+    { "Tarih": "2026-04-23", "Ad": "Ulusal Egemenlik ve Çocuk Bayramı" },
+    { "Tarih": "2026-05-01", "Ad": "Emek ve Dayanışma Günü" },
+    { "Tarih": "2026-05-19", "Ad": "Atatürk'ü Anma, Gençlik ve Spor Bayramı" },
+    { "Tarih": "2026-05-27", "Ad": "Kurban Bayramı 1. gün" },
+    { "Tarih": "2026-05-28", "Ad": "Kurban Bayramı 2. gün" },
+    { "Tarih": "2026-05-29", "Ad": "Kurban Bayramı 3. gün" },
+    { "Tarih": "2026-05-30", "Ad": "Kurban Bayramı 4. gün" },
+    { "Tarih": "2026-07-15", "Ad": "Demokrasi ve Milli Birlik Günü" },
+    { "Tarih": "2026-08-30", "Ad": "Zafer Bayramı" },
+    { "Tarih": "2026-10-29", "Ad": "Cumhuriyet Bayramı" },
+
+    { "Tarih": "2027-01-01", "Ad": "Yılbaşı" },
+    { "Tarih": "2027-03-09", "Ad": "Ramazan Bayramı 1. gün" },
+    { "Tarih": "2027-03-10", "Ad": "Ramazan Bayramı 2. gün" },
+    { "Tarih": "2027-03-11", "Ad": "Ramazan Bayramı 3. gün" },
+    { "Tarih": "2027-04-23", "Ad": "Ulusal Egemenlik ve Çocuk Bayramı" },
+    { "Tarih": "2027-05-01", "Ad": "Emek ve Dayanışma Günü" },
+    { "Tarih": "2027-05-16", "Ad": "Kurban Bayramı 1. gün" },
+    { "Tarih": "2027-05-17", "Ad": "Kurban Bayramı 2. gün" },
+    { "Tarih": "2027-05-18", "Ad": "Kurban Bayramı 3. gün" },
+    { "Tarih": "2027-05-19", "Ad": "Kurban Bayramı 4. gün / Atatürk'ü Anma, Gençlik ve Spor Bayramı" },
+    { "Tarih": "2027-07-15", "Ad": "Demokrasi ve Milli Birlik Günü" },
+    { "Tarih": "2027-08-30", "Ad": "Zafer Bayramı" },
+    { "Tarih": "2027-10-29", "Ad": "Cumhuriyet Bayramı" }
+  ]
+}

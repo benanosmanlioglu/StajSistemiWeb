@@ -1,210 +1,129 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
 using StajSistemi.Modeller;
+using StajSistemi.Veri;
 using System;
-using System.IO;
-using System.Text;
 
 namespace StajSistemiWeb.Pages
 {
     public class IndexModel : PageModel
     {
-        public OgrenciVeriSetiYoneticisi VeriYoneticisi { get; set; } = new OgrenciVeriSetiYoneticisi();
+        private readonly StajDbContext _db;
 
-        // Aktif Sekme Durumu ("giris" veya "kayit")
-        public string AktifSekme { get; set; } = "giris";
+        public IndexModel(StajDbContext db)
+        {
+            _db = db;
+        }
 
-        // Giriş Formu Parametreleri
         [BindProperty]
         public string GirisKimlik { get; set; } = string.Empty;
 
         [BindProperty]
         public string Sifre { get; set; } = string.Empty;
 
-        // Kayıt Formu Parametreleri
-        [BindProperty]
-        public string YeniOgrenciNo { get; set; } = string.Empty;
-
-        [BindProperty]
-        public string YeniUyruk { get; set; } = "T.C.";
-
-        [BindProperty]
-        public string YeniTcNo { get; set; } = string.Empty;
-
-        [BindProperty]
-        public string YeniAd { get; set; } = string.Empty;
-
-        [BindProperty]
-        public string YeniSoyad { get; set; } = string.Empty;
-
-        [BindProperty]
-        public string YeniEposta { get; set; } = string.Empty;
-
-        [BindProperty]
-        public string YeniTelefon { get; set; } = string.Empty;
-
-        [BindProperty]
-        public string YeniSifre { get; set; } = string.Empty;
 
         public string? GirisHataMesaji { get; set; }
-        public string? KayitHataMesaji { get; set; }
-        public string? BasariMesaji { get; set; }
-
-        private static int hataliDenemeSayaci = 0;
-        private static bool hesapKilitli = false;
-
-        private void KutuguYukle()
-        {
-            string csvYolu = Path.Combine(Directory.GetCurrentDirectory(), "ogrenciler.csv");
-            if (System.IO.File.Exists(csvYolu))
-            {
-                VeriYoneticisi.CsvDosyasindanYukle(csvYolu);
-            }
-        }
 
         public IActionResult OnGet()
         {
             string? rol = HttpContext.Session.GetString("KullaniciRolu");
-            if (rol == "ROLE_ADMIN") return RedirectToPage("/AdminPanel");
-            if (rol == "ROLE_STUDENT") return RedirectToPage("/OgrenciPanel");
+            if (rol == Roller.Admin) return RedirectToPage("/AdminPanel");
+            if (rol == Roller.Ogrenci) return RedirectToPage("/OgrenciPanel");
 
             return Page();
         }
 
-        public IActionResult OnPostGiris()
+        public async Task<IActionResult> OnPostGirisAsync()
         {
-            AktifSekme = "giris";
-            KutuguYukle();
+            string kimlik = GirisKimlik?.Trim() ?? string.Empty;
 
-            if (hesapKilitli)
+            if (string.IsNullOrWhiteSpace(kimlik) || string.IsNullOrWhiteSpace(Sifre))
             {
-                GirisHataMesaji = "Hata: Güvenlik nedeniyle hesap 5 hatalı deneme sonrası kilitlenmiştir!";
-                return Page();
-            }
-
-            if (string.IsNullOrWhiteSpace(GirisKimlik) || string.IsNullOrWhiteSpace(Sifre))
-            {
+                await LogYazAsync(null, kimlik, false, "Kimlik veya şifre boş");
                 GirisHataMesaji = "Kullanıcı bilgisi ve şifre boş bırakılamaz.";
                 return Page();
             }
 
-            // Admin Girişi
-            if (GirisKimlik.Trim() == "admin" || GirisKimlik.Trim().Equals("admin@kocaeli.edu.tr", StringComparison.OrdinalIgnoreCase))
+            // Kullanıcı e-posta (öğrenci veya yönetici) ya da öğrenci numarası ile aranır
+            string kimlikKucuk = kimlik.ToLower();
+            Kullanici? kullanici = await _db.Kullanicilar
+                .FirstOrDefaultAsync(k => k.Eposta.ToLower() == kimlikKucuk);
+
+            if (kullanici == null)
             {
-                if (Sifre == "admin123")
-                {
-                    hataliDenemeSayaci = 0;
-                    HttpContext.Session.SetString("KullaniciRolu", "ROLE_ADMIN");
-                    HttpContext.Session.SetString("KullaniciAdi", "Sistem Yöneticisi");
-                    return RedirectToPage("/AdminPanel");
-                }
+                kullanici = await _db.Ogrenciler.FirstOrDefaultAsync(o => o.OgrenciNo == kimlik);
             }
 
-            // Öğrenci Girişi
-            var ogrenci = VeriYoneticisi.OgrenciListesi.Find(o => 
-                o.Eposta.Equals(GirisKimlik.Trim(), StringComparison.OrdinalIgnoreCase) || 
-                o.OgrenciNo == GirisKimlik.Trim() ||
-                o.TcKimlikNo == GirisKimlik.Trim()
-            );
-
-            if (ogrenci != null && (Sifre == ogrenci.PasswordHash || Sifre == "123456" || Sifre == "hash123"))
+            if (kullanici == null)
             {
-                hataliDenemeSayaci = 0;
-                HttpContext.Session.SetString("KullaniciRolu", "ROLE_STUDENT");
-                HttpContext.Session.SetString("OgrenciNo", ogrenci.OgrenciNo);
-                HttpContext.Session.SetString("OgrenciTc", ogrenci.TcKimlikNo);
-                HttpContext.Session.SetString("KullaniciAdi", $"{ogrenci.Ad} {ogrenci.Soyad}");
-                return RedirectToPage("/OgrenciPanel");
+                await LogYazAsync(null, kimlik, false, "Kullanıcı bulunamadı");
+                GirisHataMesaji = "Kullanıcı adı veya şifre hatalı!";
+                return Page();
             }
 
-            hataliDenemeSayaci++;
-            if (hataliDenemeSayaci >= 5)
+            // Hesap zaten kilitliyse doğru şifre de olsa giriş yapılmaz
+            if (kullanici.KilitliMi)
             {
-                hesapKilitli = true;
-                GirisHataMesaji = "Hesap 5 hatalı giriş nedeniyle kilitlendi!";
-            }
-            else
-            {
-                GirisHataMesaji = $"Kullanıcı adı veya şifre hatalı! Kalan giriş hakkı: {5 - hataliDenemeSayaci}";
+                await LogYazAsync(kullanici.Id, kimlik, false, "Hesap kilitli");
+                GirisHataMesaji = $"Hata: Güvenlik nedeniyle hesap {Kullanici.MaksimumHataliGiris} hatalı deneme sonrası kilitlenmiştir!";
+                return Page();
             }
 
-            return Page();
+            // GirisYap: şifreyi hash ile doğrular, hatalı denemede sayacı artırır,
+            // sınıra ulaşınca hesabı kilitler. Bu değişiklikler aşağıda veritabanına kaydedilir.
+            bool basarili = kullanici.GirisYap(Sifre);
+
+            if (!basarili)
+            {
+                string aciklama = kullanici.KilitliMi
+                    ? "Hatalı şifre - hesap kilitlendi"
+                    : $"Hatalı şifre ({kullanici.HataliGirisSayisi}/{Kullanici.MaksimumHataliGiris})";
+
+                // Sayaç/kilit güncellemesi ve log kaydı tek SaveChanges ile yazılır
+                await LogYazAsync(kullanici.Id, kimlik, false, aciklama);
+
+                GirisHataMesaji = kullanici.KilitliMi
+                    ? $"Hesap {Kullanici.MaksimumHataliGiris} hatalı giriş nedeniyle kilitlendi!"
+                    : $"Kullanıcı adı veya şifre hatalı! Kalan giriş hakkı: {Kullanici.MaksimumHataliGiris - kullanici.HataliGirisSayisi}";
+                return Page();
+            }
+
+            // Başarılı giriş: sıfırlanan sayaç ve log kaydı veritabanına yazılır
+            await LogYazAsync(kullanici.Id, kimlik, true, "Başarılı giriş");
+
+            HttpContext.Session.SetInt32("KullaniciId", kullanici.Id);
+
+            if (kullanici is Yonetici)
+            {
+                HttpContext.Session.SetString("KullaniciRolu", Roller.Admin);
+                HttpContext.Session.SetString("KullaniciAdi", "Sistem Yöneticisi");
+                return RedirectToPage("/AdminPanel");
+            }
+
+            var ogrenci = (Ogrenci)kullanici;
+            HttpContext.Session.SetString("KullaniciRolu", Roller.Ogrenci);
+            HttpContext.Session.SetString("OgrenciNo", ogrenci.OgrenciNo);
+            HttpContext.Session.SetString("OgrenciTc", ogrenci.TcKimlikNo);
+            HttpContext.Session.SetString("KullaniciAdi", $"{ogrenci.Ad} {ogrenci.Soyad}");
+            return RedirectToPage("/OgrenciPanel");
         }
 
-        public IActionResult OnPostKayitOl()
+        // Her giriş denemesini GirisLoglari tablosuna IP adresiyle birlikte yazar.
+        // SaveChanges, takip edilen kullanıcıdaki sayaç/kilit değişikliklerini de kaydeder.
+        private async Task LogYazAsync(int? kullaniciId, string girilenKimlik, bool basarili, string aciklama)
         {
-            AktifSekme = "kayit"; // Hata durumunda kayıt sekmesinde kal
-            KutuguYukle();
-
-            string ogrenciNo = (YeniOgrenciNo ?? "").Trim();
-            string tcNo = (YeniTcNo ?? "").Trim();
-            string ad = (YeniAd ?? "").Trim();
-            string soyad = (YeniSoyad ?? "").Trim();
-            string sifre = (YeniSifre ?? "").Trim();
-            string uyruk = string.IsNullOrWhiteSpace(YeniUyruk) ? "T.C." : YeniUyruk.Trim();
-
-            // 1. Zorunlu Alan Kontrolü
-            if (string.IsNullOrWhiteSpace(ogrenciNo) || string.IsNullOrWhiteSpace(tcNo) || 
-                string.IsNullOrWhiteSpace(ad) || string.IsNullOrWhiteSpace(soyad) || string.IsNullOrWhiteSpace(sifre))
+            _db.GirisLoglari.Add(new GirisLogu
             {
-                KayitHataMesaji = "Lütfen tüm zorunlu alanları doldurunuz.";
-                return Page();
-            }
-
-            // 2. PDF Bölüm 6.2 Kimlik Doğrulama Kuralı[cite: 11]
-            if (tcNo.Length != 11 || !long.TryParse(tcNo, out _))
-            {
-                KayitHataMesaji = "Kimlik numarası tam olarak 11 haneli ve yalnızca rakamlardan oluşmalıdır!";
-                return Page();
-            }
-
-            if (uyruk.Equals("T.C.", StringComparison.OrdinalIgnoreCase))
-            {
-                if (tcNo.StartsWith("0"))
-                {
-                    KayitHataMesaji = "T.C. Kimlik Numarası '0' ile başlayamaz!";
-                    return Page();
-                }
-            }
-            else // Yabancı Uyruklu Kontrolü[cite: 11]
-            {
-                if (!tcNo.StartsWith("99"))
-                {
-                    KayitHataMesaji = "Yabancı uyruklu kimlik numarası '99' ile başlamalıdır!";
-                    return Page();
-                }
-            }
-
-            // 3. Mükerrer Kayıt Kontrolü
-            if (VeriYoneticisi.OgrenciListesi.Exists(o => o.OgrenciNo == ogrenciNo || o.TcKimlikNo == tcNo))
-            {
-                KayitHataMesaji = "Bu Öğrenci Numarası veya Kimlik No ile sistemde zaten bir kayıt mevcut!";
-                return Page();
-            }
-
-            // 4. Doğrulamadan Geçti -> CSV Kütüğüne Yazma
-            string csvYolu = Path.Combine(Directory.GetCurrentDirectory(), "ogrenciler.csv");
-            int yeniId = VeriYoneticisi.OgrenciListesi.Count + 1;
-            string dogumTarihi = "2003-01-01";
-            string eposta = string.IsNullOrWhiteSpace(YeniEposta) ? $"{ogrenciNo}@kocaeli.edu.tr" : YeniEposta.Trim();
-            string tel = string.IsNullOrWhiteSpace(YeniTelefon) ? "+90 500 000 00 00" : YeniTelefon.Trim();
-
-            string yeniCsvSatiri = $"{yeniId};{eposta};{sifre};{tcNo};{ogrenciNo};{ad};{soyad};{dogumTarihi};{uyruk};Yazılım Mühendisliği;Kocaeli;2025-2026;{tel};0;true";
-
-            try
-            {
-                System.IO.File.AppendAllText(csvYolu, Environment.NewLine + yeniCsvSatiri, Encoding.UTF8);
-                BasariMesaji = "Kaydınız başarıyla oluşturuldu! Belirlediğiniz şifre ile giriş yapabilirsiniz.";
-                GirisKimlik = ogrenciNo;
-                AktifSekme = "giris"; // Kayıt başarılıysa giriş sekmesine dön
-            }
-            catch (Exception ex)
-            {
-                KayitHataMesaji = $"Kayıt esnasında dosya yazma hatası: {ex.Message}";
-            }
-
-            return Page();
+                KullaniciId = kullaniciId,
+                GirilenKimlik = girilenKimlik,
+                Basarili = basarili,
+                IpAdresi = HttpContext.Connection.RemoteIpAddress?.ToString(),
+                Aciklama = aciklama,
+                Zaman = DateTime.Now
+            });
+            await _db.SaveChangesAsync();
         }
     }
 }

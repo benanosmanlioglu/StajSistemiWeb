@@ -1,11 +1,19 @@
 @page
 @model OgrenciPanelModel
+@using StajSistemi.Modeller
 @{
     ViewData["Title"] = "Öğrenci Staj Paneli";
+
+    var gunler = new (DayOfWeek Gun, string Ad)[]
+    {
+        (DayOfWeek.Monday, "Pazartesi"), (DayOfWeek.Tuesday, "Salı"), (DayOfWeek.Wednesday, "Çarşamba"),
+        (DayOfWeek.Thursday, "Perşembe"), (DayOfWeek.Friday, "Cuma"), (DayOfWeek.Saturday, "Cumartesi")
+    };
+    var belge = Model.SonBelge;
 }
 
 <div class="container py-4">
-    <!-- Üst Başlık ve Çıkış Butonu -->
+
     <div class="d-flex justify-content-between align-items-center pb-3 mb-4 border-bottom">
         <div>
             <h3 class="fw-bold text-primary mb-1">Staj Evrak Yönetim Portalı</h3>
@@ -18,97 +26,94 @@
 
     @if (!string.IsNullOrEmpty(Model.BilgiMesaji))
     {
-        <div class="alert @(Model.GenelBasarili == true ? "alert-success" : "alert-warning") alert-dismissible fade show" role="alert">
-            <h6 class="alert-heading fw-bold mb-1">@(Model.GenelBasarili == true ? "İşlem Başarılı" : "Dikkat")</h6>
+        <div class="alert @(Model.BasariliMi ? "alert-success" : "alert-warning")" role="alert">
             @Model.BilgiMesaji
         </div>
     }
 
     <div class="row g-4">
-        <!-- SOL FORM: Belge Yükleme ve Parametreler -->
+
+        <!-- SOL: 1. ve 2. adım -->
         <div class="col-lg-7">
             <div class="card shadow-sm border-0 rounded-3">
                 <div class="card-header bg-primary text-white py-3">
-                    <h5 class="card-title mb-0 fw-semibold">Ek-16 Başvuru Evrakı ve Staj Planı</h5>
+                    <h5 class="card-title mb-0 fw-semibold">Ek-16 Belgesini Yükle</h5>
                 </div>
                 <div class="card-body p-4">
+
+                    @if (!Model.YuklemeYapabilirMi)
+                    {
+                        <div class="alert alert-secondary">
+                            Belgeniz onaylandı ve kilitlendi. Değişiklik için yöneticinin kilidi açması gerekir.
+                        </div>
+                    }
+
                     <form method="post" asp-page-handler="EvrakDogrula" enctype="multipart/form-data">
-                        <!-- Google Form URL (PDF 4.6) -->
-                        <div class="mb-3">
-                            <label class="form-label fw-bold">Google Form Teslim URL'si</label>
-                            <input type="url" name="GoogleFormUrl" value="@Model.GoogleFormUrl" class="form-control" placeholder="https://forms.google.com/..." required />
-                            <div class="form-text">Onaylanan evrak bilgileri bu form aracılığıyla otomatik işlenecektir.</div>
-                        </div>
+                        <fieldset @(Model.YuklemeYapabilirMi ? "" : "disabled")>
 
-                        <!-- Tarih Aralıkları (Düz Text - Tarayıcı kilitlenmesini engeller) -->
-                        <div class="row mb-3">
-                            <div class="col-md-6">
-                                <label class="form-label fw-bold">Staj Başlangıç Tarihi</label>
-                                <input type="text" name="BaslangicTarihi" value="@(Model.BaslangicTarihi == default ? "2027-07-05" : Model.BaslangicTarihi.ToString("yyyy-MM-dd"))" class="form-control" placeholder="YYYY-AA-GG (Örn: 2027-07-05)" required />
+                            <h6 class="fw-bold text-primary">1. Belge</h6>
+                            <div class="mb-3">
+                                <label class="form-label fw-bold">Ek-16 dosyası (.pdf, .doc, .docx, .png, .jpg, en fazla 10 MB)</label>
+                                <input type="file" name="Ek16Dosyasi" class="form-control" accept=".doc,.docx,.pdf,.jpg,.jpeg,.png" required />
                             </div>
-                            <div class="col-md-6">
-                                <label class="form-label fw-bold">Staj Bitiş Tarihi</label>
-                                <input type="text" name="BitisTarihi" value="@(Model.BitisTarihi == default ? "2027-07-30" : Model.BitisTarihi.ToString("yyyy-MM-dd"))" class="form-control" placeholder="YYYY-AA-GG (Örn: 2027-07-30)" required />
+
+                            <div class="form-text mb-4">
+                                Belgedeki bilgiler (öğrenci, staj yeri, işveren, onay kutuları, kaşe) görüntü işleme servisi tarafından otomatik okunur.
                             </div>
-                        </div>
 
-                        <!-- Toplam İş Günü -->
-                        <div class="mb-3">
-                            <label class="form-label fw-bold">Beyan Edilen Staj İş Günü</label>
-                            <input type="number" name="ToplamIsGunu" value="@(Model.ToplamIsGunu == 0 ? 20 : Model.ToplamIsGunu)" class="form-control" placeholder="Örn: 20 veya 30" required />
-                        </div>
-
-                        <!-- Haftalık Çalışma Günleri (PDF 6.3) -->
-                        <div class="mb-3">
-                            <label class="form-label fw-bold d-block">Staj Yapılacak Haftalık Günler</label>
-                            <div class="d-flex flex-wrap gap-3">
-                                <div class="form-check">
-                                    <input class="form-check-input" type="checkbox" name="SecilenGunler" value="Monday" id="gPzt" checked>
-                                    <label class="form-check-label" for="gPzt">Pazartesi</label>
+                            <h6 class="fw-bold text-primary">2. Staj Tarihleri ve Günleri</h6>
+                            <div class="form-text mb-2">Staj tarih aralığını ve çalışacağınız günleri seçin. Sistem iş gününü hesaplayıp belgedeki tarihler ve gün sayısıyla karşılaştırır.</div>
+                            <div class="row g-2 mb-3">
+                                <div class="col-md-6">
+                                    <label asp-for="Form.BaslangicTarihi" class="form-label">Başlangıç</label>
+                                    <input asp-for="Form.BaslangicTarihi" type="date" class="form-control" />
                                 </div>
-                                <div class="form-check">
-                                    <input class="form-check-input" type="checkbox" name="SecilenGunler" value="Tuesday" id="gSal" checked>
-                                    <label class="form-check-label" for="gSal">Salı</label>
-                                </div>
-                                <div class="form-check">
-                                    <input class="form-check-input" type="checkbox" name="SecilenGunler" value="Wednesday" id="gCar" checked>
-                                    <label class="form-check-label" for="gCar">Çarşamba</label>
-                                </div>
-                                <div class="form-check">
-                                    <input class="form-check-input" type="checkbox" name="SecilenGunler" value="Thursday" id="gPer" checked>
-                                    <label class="form-check-label" for="gPer">Perşembe</label>
-                                </div>
-                                <div class="form-check">
-                                    <input class="form-check-input" type="checkbox" name="SecilenGunler" value="Friday" id="gCum" checked>
-                                    <label class="form-check-label" for="gCum">Cuma</label>
-                                </div>
-                                <div class="form-check">
-                                    <input class="form-check-input" type="checkbox" name="SecilenGunler" value="Saturday" id="gCmt">
-                                    <label class="form-check-label" for="gCmt">Cumartesi</label>
+                                <div class="col-md-6">
+                                    <label asp-for="Form.BitisTarihi" class="form-label">Bitiş</label>
+                                    <input asp-for="Form.BitisTarihi" type="date" class="form-control" />
                                 </div>
                             </div>
-                        </div>
 
-                        <!-- Ek-16 Dosya Seçimi (PDF 4.4) -->
-                        <div class="mb-4">
-                            <label class="form-label fw-bold">Ek-16 Belgesi Yükle (.pdf, .doc, .docx, .png, .jpg)</label>
-                            <input type="file" name="Ek16Dosyasi" class="form-control" accept=".doc,.docx,.pdf,.jpg,.jpeg,.png" />
-                        </div>
+                            <div class="d-flex flex-wrap gap-3 mb-4">
+                                @foreach (var g in gunler)
+                                {
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" name="Form.SecilenGunler"
+                                               value="@g.Gun" id="@($"gun_{g.Gun}")" @(Model.Form.SecilenGunler.Contains(g.Gun) ? "checked" : "") />
+                                        <label class="form-check-label" for="@($"gun_{g.Gun}")">@g.Ad</label>
+                                    </div>
+                                }
+                            </div>
 
-                        <button type="submit" class="btn btn-primary w-100 py-2 fw-bold">
-                            Evrakı Yükle ve Doğrulama Motorunu Çalıştır
-                        </button>
+                            <button type="submit" class="btn btn-primary w-100 py-2 fw-bold">
+                                Belgeyi Yükle ve Doğrula
+                            </button>
+                        </fieldset>
                     </form>
                 </div>
             </div>
+
+            @if (Model.MuhendisBolumuSorulsunMu)
+            {
+                <!-- 6.5: 5'ten az mühendis varsa mühendisin mezun olduğu bölüm sorulur -->
+                <div class="alert alert-warning mt-4 mb-0" role="alert">
+                    <div class="fw-bold mb-1">İş yerindeki mühendis sayısı 5'in altında (@belge!.IsyerindekiMuhendisSayisi)</div>
+                    <div class="small mb-2">Lütfen staj yapacağınız yerdeki mühendisin mezun olduğu lisans bölümünü yazın.</div>
+                    <form method="post" asp-page-handler="MuhendisBolumu" class="d-flex gap-2">
+                        <input type="text" name="MuhendisBolumu" value="@Model.MuhendisBolumu" class="form-control"
+                               placeholder="Örn: Bilgisayar Mühendisliği" />
+                        <button type="submit" class="btn btn-warning">Kaydet</button>
+                    </form>
+                </div>
+            }
         </div>
 
-        <!-- SAĞ BİLGİ KARTI: Kütük ve Doğrulama Raporu -->
+        <!-- SAĞ: kütük, durum, 3. ve 4. adım -->
         <div class="col-lg-5">
-            <!-- Profil Kartı -->
+
             <div class="card shadow-sm border-0 rounded-3 mb-4">
                 <div class="card-header bg-light py-3">
-                    <h6 class="mb-0 fw-bold">Öğrenci Kütük Bilgileri (Veri Seti)</h6>
+                    <h6 class="mb-0 fw-bold">Öğrenci Kütük Bilgileri</h6>
                 </div>
                 <div class="card-body">
                     <ul class="list-unstyled mb-0">
@@ -121,42 +126,142 @@
                 </div>
             </div>
 
-            <!-- Doğrulama Motoru Raporu (PDF 4.5) -->
-            @if (Model.DenetimSonuclari != null)
+            <div class="card shadow-sm border-0 rounded-3 mb-4">
+                <div class="card-header bg-dark text-white py-3 d-flex justify-content-between align-items-center">
+                    <h6 class="mb-0 fw-bold">3. Doğrulama Raporu</h6>
+                    @if (belge != null)
+                    {
+                        <span class="badge @belge.Durum.RozetSinifi()">@belge.Durum.Metin()</span>
+                    }
+                </div>
+
+                @if (belge != null && belge.Durum == BelgeStatusu.HataliVeyaEksik && !string.IsNullOrEmpty(belge.AdminNotu))
+                {
+                    <!-- Admin elle inceleyip Hatalı / Eksik yaptıysa notu öğrenciye gösterilir -->
+                    <div class="alert alert-danger m-3 mb-0 small" style="white-space: pre-line"><strong>Yönetici notu:</strong> @belge.AdminNotu</div>
+                }
+
+                @if (Model.DenetimSonuclari != null)
+                {
+                    <!-- Yüklemeden hemen sonra: kural kural ayrıntılı rapor -->
+                    <ul class="list-group list-group-flush">
+                        @foreach (var rapor in Model.DenetimSonuclari)
+                        {
+                            <li class="list-group-item d-flex justify-content-between align-items-start">
+                                <div>
+                                    <div class="fw-bold">@rapor.KuralAdi</div>
+                                    @if (!rapor.Basarili)
+                                    {
+                                        <span class="text-danger small" style="white-space: pre-line">@rapor.HataMesaji</span>
+                                    }
+                                    else if (rapor.UyariMi)
+                                    {
+                                        <span class="text-warning small" style="white-space: pre-line">@rapor.UyariMesaji</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-success small">Kural doğrulandı.</span>
+                                    }
+                                </div>
+                                <span class="badge @(rapor.Basarili ? (rapor.UyariMi ? "bg-warning text-dark" : "bg-success") : "bg-danger") rounded-pill">
+                                    @(rapor.Basarili ? (rapor.UyariMi ? "Uyarı" : "Geçti") : "Hatalı")
+                                </span>
+                            </li>
+                        }
+                    </ul>
+                }
+                else if (belge == null)
+                {
+                    <div class="card-body text-muted">Henüz belge yüklemediniz.</div>
+                }
+                else
+                {
+                    <!-- Sayfa sonradan açıldığında: veritabanında kayıtlı sonuç -->
+                    <div class="card-body">
+                        <div class="small text-muted mb-2">@belge.DosyaAdi, @belge.YuklemeTarihi.ToString("dd.MM.yyyy HH:mm")</div>
+                        @if (belge.HataKayitlari.Count == 0)
+                        {
+                            <span class="text-success">Kayıtlı hata yok.</span>
+                        }
+                        else
+                        {
+                            <ul class="text-danger small mb-0">
+                                @foreach (var hata in belge.HataKayitlari)
+                                {
+                                    <li style="white-space: pre-line">@hata</li>
+                                }
+                            </ul>
+                        }
+                    </div>
+                }
+
+                @if (belge != null && (Model.AnalizNotlari.Count > 0 || belge.OkunamayanAlanlar.Count > 0 || belge.BosAlanlar.Count > 0))
+                {
+                    <!-- Görüntü işleme servisinin okuma notları -->
+                    <div class="card-body border-top small">
+                        @foreach (var not in Model.AnalizNotlari)
+                        {
+                            <div class="text-danger mb-1">@not</div>
+                        }
+                        @if (belge.OkunamayanAlanlar.Count > 0)
+                        {
+                            <div class="mb-1 text-warning-emphasis"><strong>Elle kontrol gerekli (belgeden okunamayan alanlar):</strong> @string.Join(", ", belge.OkunamayanAlanlar)</div>
+                        }
+                        @if (belge.BosAlanlar.Count > 0)
+                        {
+                            <div class="text-muted"><strong>Belgede boş bırakılan alanlar:</strong> @string.Join(", ", belge.BosAlanlar)</div>
+                        }
+                    </div>
+                }
+            </div>
+
+            @if (belge?.Durum == BelgeStatusu.Tamamlandi)
             {
                 <div class="card shadow-sm border-0 rounded-3">
-                    <div class="card-header bg-dark text-white py-3">
-                        <h6 class="mb-0 fw-bold">Doğrulama Motoru Denetim Raporu</h6>
+                    <div class="card-header bg-success text-white py-3">
+                        <h6 class="mb-0 fw-bold">4. Google Form</h6>
                     </div>
-                    <div class="card-body p-0">
-                        <ul class="list-group list-group-flush">
-                            @foreach (var rapor in Model.DenetimSonuclari)
-                            {
-                                <li class="list-group-item d-flex justify-content-between align-items-start">
-                                    <div>
-                                        <div class="fw-bold">@rapor.KuralAdi</div>
-                                        @if (!rapor.Basarili)
-                                        {
-                                            <span class="text-danger small">@rapor.HataMesaji</span>
-                                        }
-                                        else if (rapor.UyariMi)
-                                        {
-                                            <span class="text-warning small">@rapor.UyariMesaji</span>
-                                        }
-                                        else
-                                        {
-                                            <span class="text-success small">Kural doğrulandı.</span>
-                                        }
-                                    </div>
-                                    <span class="badge @(rapor.Basarili ? (rapor.UyariMi ? "bg-warning text-dark" : "bg-success") : "bg-danger") rounded-pill">
-                                        @(rapor.Basarili ? (rapor.UyariMi ? "Uyarı" : "Geçti") : "Hatalı")
-                                    </span>
-                                </li>
-                            }
-                        </ul>
+                    <div class="card-body">
+                        @if (!string.IsNullOrEmpty(belge.GoogleFormUrl))
+                        {
+                            <div class="small mb-2">Kayıtlı adres: <a href="@belge.GoogleFormUrl" target="_blank">@belge.GoogleFormUrl</a></div>
+                        }
+                        <form method="post" asp-page-handler="GoogleForm">
+                            <input type="text" name="GoogleFormUrl" value="@Model.GoogleFormUrl" class="form-control mb-2"
+                                   placeholder="https://docs.google.com/forms/..." />
+                            <button type="submit" class="btn btn-success w-100">Kaydet</button>
+                        </form>
                     </div>
                 </div>
             }
         </div>
     </div>
 </div>
+
+<!-- Geçersiz Google Form adresi için pop-up -->
+<div class="modal fade" id="urlHataModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Geçersiz Google Form adresi</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+            </div>
+            <div class="modal-body">
+                Adres <strong>https://</strong> ile başlamalı ve bir Google Form adresi olmalı
+                (<code>docs.google.com/forms/...</code> veya <code>forms.gle/...</code>).
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-primary" data-bs-dismiss="modal">Tamam</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    @if (Model.GoogleFormHatasi)
+    {
+        <script>
+            new bootstrap.Modal(document.getElementById('urlHataModal')).show();
+        </script>
+    }
+}

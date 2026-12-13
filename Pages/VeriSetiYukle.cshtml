@@ -1,0 +1,55 @@
+@page
+@model VeriSetiYukleModel
+@{
+    ViewData["Title"] = "Öğrenci Veri Seti Yükle";
+}
+
+<div class="container py-4" style="max-width: 720px;">
+
+    <div class="d-flex justify-content-between align-items-center pb-3 mb-4 border-bottom">
+        <h3 class="fw-bold mb-0">Öğrenci Veri Seti Yükle (CSV)</h3>
+        <a asp-page="/AdminPanel" class="btn btn-outline-secondary btn-sm">Panele Dön</a>
+    </div>
+
+    @if (!string.IsNullOrEmpty(Model.Mesaj))
+    {
+        <div class="alert @(Model.Basarili ? "alert-success" : "alert-danger")" role="alert">
+            @Model.Mesaj
+        </div>
+    }
+
+    @if (Model.AtlananSatirlar.Count > 0)
+    {
+        <div class="card border-warning mb-4">
+            <div class="card-header bg-warning-subtle fw-semibold">
+                Atlanan satırlar (@Model.AtlananSatirlar.Count)
+            </div>
+            <ul class="list-group list-group-flush">
+                @foreach (var satir in Model.AtlananSatirlar)
+                {
+                    <li class="list-group-item small">@satir</li>
+                }
+            </ul>
+        </div>
+    }
+
+    <div class="card shadow-sm border-0">
+        <div class="card-body">
+            <p class="text-muted mb-3">
+                Veritabanında kayıtlı öğrenci sayısı: <strong>@Model.KayitliOgrenciSayisi</strong>
+            </p>
+
+            <form method="post" enctype="multipart/form-data">
+                <div class="mb-3">
+                    <label asp-for="CsvDosyasi" class="form-label fw-semibold">CSV dosyası</label>
+                    <input asp-for="CsvDosyasi" type="file" accept=".csv" class="form-control" />
+                    <div class="form-text">
+                        Sütunlar <code>;</code> ile ayrılmalı ve ilk satır başlık olmalıdır
+                        (id;eposta;parolaozeti;tckimlikno;ogrencino;ad;soyad;...).
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary">Yükle ve Veritabanına Kaydet</button>
+            </form>
+        </div>
+    </div>
+</div>

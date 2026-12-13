@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 using StajSistemi.Modeller;
@@ -12,6 +13,10 @@ namespace StajSistemi.Dogrulama.Kurallar
         public bool UyariMi { get; set; }
         public string? HataMesaji { get; set; }
         public string? UyariMesaji { get; set; }
+
+        // Kural bir alanı kesin denetleyemedi (okunamadı ya da OCR okuma hatası şüphesi):
+        // belge otomatik onaylanmaz, "İnceleniyor" kalır ve admin elle inceler
+        public bool ElleKontrolGerekli { get; set; }
         public DateTime DenetimZamani { get; set; } = DateTime.Now;
 
         public static KuralSonucu BasariliSonuc(string kuralAdi)
@@ -28,6 +33,14 @@ namespace StajSistemi.Dogrulama.Kurallar
         {
             return new KuralSonucu { KuralAdi = kuralAdi, Basarili = true, UyariMi = true, UyariMesaji = uyariMesaji };
         }
+
+        // Belgeden okunamayan alanlar hata sayılmaz; kural bunları denetleyemediğini uyarı olarak bildirir
+        public static KuralSonucu ElleKontrolSonucu(string kuralAdi, IEnumerable<string> alanlar)
+        {
+            var sonuc = UyariSonucu(kuralAdi, "Elle kontrol gerekli (belgeden okunamadı): " + string.Join(", ", alanlar) + ".");
+            sonuc.ElleKontrolGerekli = true;
+            return sonuc;
+        }
     }
 
     public class TcKimlikDogrulayici : IKuralDenetleyici
@@ -36,20 +49,22 @@ namespace StajSistemi.Dogrulama.Kurallar
 
         public KuralSonucu Dogrula(Ek16Belgesi belge, Ogrenci ogrenci)
         {
+            if (belge != null && belge.OkunamadiMi("TcKimlikUyruk"))
+                return KuralSonucu.ElleKontrolSonucu(KuralAdi, new[] { "T.C. kimlik no / uyruk" });
+
             if (belge == null || string.IsNullOrWhiteSpace(belge.TcKimlikNo))
                 return KuralSonucu.HataliSonuc(KuralAdi, "Belgede T.C. Kimlik numarası bulunamadı.");
 
-            if (ogrenci == null || string.IsNullOrWhiteSpace(ogrenci.TcKimlikNo))
-                return KuralSonucu.HataliSonuc(KuralAdi, "Öğrenci kütük bilgisi eksik.");
-
             string belgedekiTc = belge.TcKimlikNo.Trim();
-            string ogrenciTc = ogrenci.TcKimlikNo.Trim();
 
-            if (belgedekiTc != ogrenciTc)
-                return KuralSonucu.HataliSonuc(KuralAdi, "Belgedeki kimlik numarası ile öğrencinin kütük kimlik numarası uyuşmuyor.");
+            // Veri tabanıyla karşılaştırma artık OgrenciBilgiKarsilastirmaDogrulayici'de (4.3) yapılır;
+            // bu kural yalnızca numaranın biçimini ve resmi algoritmayı denetler.
 
-            bool yabanciMi = !string.IsNullOrEmpty(ogrenci.Uyruk) && 
-                             ogrenci.Uyruk.Equals("Yabanci", StringComparison.OrdinalIgnoreCase);
+            // Uyruk metni tek bir yerde (UyrukCevirici) yorumlanır: "Yabancı", "Yabanci", "YABANCI", "T.C." hepsi tanınır.
+            // Önce belgede yazan uyruk kullanılır; belgede yoksa öğrencinin kütükteki uyruğu.
+            string uyrukMetni = !string.IsNullOrWhiteSpace(belge.Uyruk) ? belge.Uyruk : (ogrenci?.Uyruk ?? string.Empty);
+            bool yabanciMi = UyrukCevirici.TryCevir(uyrukMetni, out var uyruk)
+                             && uyruk == UyrukTuru.Yabanci;
 
             if (yabanciMi)
             {

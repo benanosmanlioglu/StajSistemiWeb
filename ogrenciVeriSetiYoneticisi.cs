@@ -1,126 +1,261 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
+using System.Linq;
 
 
     // Sisteme toplu olarak yüklenen öğrenci veri seti dosyasını (CSV formatında)
     // okuyarak bellekte Ogrenci nesnelerine dönüştüren ve yöneten servis sınıfıdır.
-    
-    
+
+
 namespace StajSistemi.Modeller
 {
-    
+
     public class OgrenciVeriSetiYoneticisi
     {
         public List<Ogrenci> OgrenciListesi { get; private set; }
 
+        // Yüklenemeyen her satır sebebiyle birlikte buraya eklenir.
+        // Örnek: "Satır 7: TC kimlik no 11 haneli değil"
+        public List<string> AtlananSatirlar { get; private set; }
+
+        // Dosyanın tamamı okunamadığında (dosya yok, boş, zorunlu sütun eksik) sebebi
+        public string? DosyaHatasi { get; private set; }
+
+        // CSV'de mutlaka bulunması gereken sütunlar (BasligiTemizle'den geçmiş halleri)
+        private static readonly string[] ZorunluSutunlar =
+        {
+            "id", "eposta", "parolaozeti", "tckimlikno", "ogrencino", "ad", "soyad",
+            "dogumtarihi", "uyruk", "bolum", "ikametgahadresi", "ek16teslimyili",
+            "telefon", "tamamlananstajgunu", "saglikyardimistatusu"
+        };
+
+        // Boş bırakılamayacak sütunlar
+        private static readonly string[] BosOlamazSutunlar =
+        {
+            "id", "eposta", "ogrencino", "tckimlikno", "ad", "soyad"
+        };
+
+        // Kabul edilen doğum tarihi biçimleri
+        private static readonly string[] TarihFormatlari = { "yyyy-MM-dd", "dd.MM.yyyy", "d.M.yyyy" };
+
         public OgrenciVeriSetiYoneticisi()
         {
             this.OgrenciListesi = new List<Ogrenci>();
+            this.AtlananSatirlar = new List<string>();
         }
         private static string BasligiTemizle(string baslik)
         {
             if (string.IsNullOrWhiteSpace(baslik)) return string.Empty;
 
               return baslik.Trim()
-                           .Trim('\uFEFF', '\u200B')
+                           .Trim('﻿', '​')
                            .ToLower()
-                           .Replace(" ", "")    
-                           .Replace(".", "")    
-                           .Replace("_", "")    
-                           .Replace("-", "");   
+                           .Replace(" ", "")
+                           .Replace(".", "")
+                           .Replace("_", "")
+                           .Replace("-", "");
         }
 
-        
+
         public bool CsvDosyasindanYukle(string dosyaYolu)
         {
             if (!File.Exists(dosyaYolu))
             {
+                DosyaHatasi = "Belirtilen dosya bulunamadı.";
                 Console.WriteLine($"Hata: Belirtilen dosya bulunamadı -> {dosyaYolu}");
                 return false;
             }
 
+            string[] satirlar;
             try
             {
-                string[] satirlar = File.ReadAllLines(dosyaYolu);
-                
-                
-                if (satirlar.Length < 2)
-                {
-                    Console.WriteLine("Hata: CSV dosyası boş veya sadece başlıktan oluşuyor.");
-                    return false;
-                }
-                string[] basliklar = satirlar[0].Split(';');
-                Dictionary<string, int> sutunHaritasi = new Dictionary<string, int>();
-                
+                satirlar = File.ReadAllLines(dosyaYolu);
+            }
+            catch (Exception ex)
+            {
+                DosyaHatasi = $"Dosya okunamadı: {ex.Message}";
+                Console.WriteLine($"Veri seti okunurken bir hata oluştu: {ex.Message}");
+                return false;
+            }
 
-                for (int i = 0; i < basliklar.Length; i++)
-                {
-                    string temizBaslik = BasligiTemizle(basliklar[i]);
-                    if (!string.IsNullOrEmpty(temizBaslik) && !sutunHaritasi.ContainsKey(temizBaslik))
-                    {
-                        sutunHaritasi[temizBaslik] = i;
-                    }
-                }
+            if (satirlar.Length < 2)
+            {
+                DosyaHatasi = "CSV dosyası boş veya sadece başlıktan oluşuyor.";
+                Console.WriteLine("Hata: " + DosyaHatasi);
+                return false;
+            }
 
-                    
-                for (int i = 1; i < satirlar.Length; i++)
+            string[] basliklar = satirlar[0].Split(';');
+            int baslikSutunSayisi = basliklar.Length;
+            Dictionary<string, int> sutunHaritasi = new Dictionary<string, int>();
+
+            for (int i = 0; i < basliklar.Length; i++)
+            {
+                string temizBaslik = BasligiTemizle(basliklar[i]);
+                if (!string.IsNullOrEmpty(temizBaslik) && !sutunHaritasi.ContainsKey(temizBaslik))
+                {
+                    sutunHaritasi[temizBaslik] = i;
+                }
+            }
+
+            // Başlıkta zorunlu sütunlardan biri yoksa hiçbir satır okunamaz; dosya reddedilir.
+            var eksikSutunlar = ZorunluSutunlar.Where(s => !sutunHaritasi.ContainsKey(s)).ToList();
+            if (eksikSutunlar.Count > 0)
+            {
+                DosyaHatasi = "Başlık satırında eksik sütun var: " + string.Join(", ", eksikSutunlar);
+                Console.WriteLine("Hata: " + DosyaHatasi);
+                return false;
+            }
+
+            // Aynı dosyada tekrar eden öğrenci no / e-posta kontrolü için
+            var gorulenOgrenciNolar = new HashSet<string>();
+            var gorulenEpostalar = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            for (int i = 1; i < satirlar.Length; i++)
+            {
+                int satirNo = i + 1; // Dosyadaki gerçek satır numarası (başlık 1. satır)
+
+                // try/catch döngünün içinde: bir satırdaki beklenmeyen hata sadece o satırı atlatır.
+                try
                 {
                     string satir = satirlar[i].Trim();
                     if (string.IsNullOrWhiteSpace(satir)) continue;
 
-                    string[] sutunlar = satir.Split(';');
+                    // Her hücrenin başındaki/sonundaki boşluklar temizlenir (örn. " 10000000146")
+                    string[] sutunlar = satir.Split(';').Select(s => s.Trim()).ToArray();
 
-                    int id = int.Parse(sutunlar[sutunHaritasi["id"]]);
-                    string eposta = sutunlar[sutunHaritasi["eposta"]];
-                    string parolaOzeti = sutunlar[sutunHaritasi["parolaozeti"]];
-                    string tcKimlikNo = sutunlar[sutunHaritasi["tckimlikno"]];
-                    string ogrenciNo = sutunlar[sutunHaritasi["ogrencino"]];
-                    string ad = sutunlar[sutunHaritasi["ad"]];
-                    string soyad = sutunlar[sutunHaritasi["soyad"]];
-                    DateTime dogumTarihi = DateTime.Parse(sutunlar[sutunHaritasi["dogumtarihi"]]);
-                    string uyruk = sutunlar[sutunHaritasi["uyruk"]];
-                    string bolum = sutunlar[sutunHaritasi["bolum"]];
-                    string adres = sutunlar[sutunHaritasi["ikametgahadresi"]]; 
-                    string ek16TeslimYili = sutunlar[sutunHaritasi["ek16teslimyili"]];
-                    string telefon = sutunlar[sutunHaritasi["telefon"]];
-                    int tamamlananStajGunu = int.Parse(sutunlar[sutunHaritasi["tamamlananstajgunu"]]);
-                    bool saglikSigortasiVarMi = bool.Parse(sutunlar[sutunHaritasi["saglikyardimistatusu"]]);
-                    
+                    List<string> hatalar = SatiriDenetle(sutunlar, baslikSutunSayisi, sutunHaritasi,
+                                                         gorulenOgrenciNolar, gorulenEpostalar,
+                                                         out _, out DateTime dogumTarihi,
+                                                         out int tamamlananStajGunu, out int saglikYardimStatusu);
+
+                    if (hatalar.Count > 0)
+                    {
+                        AtlananSatirlar.Add($"Satır {satirNo}: {string.Join("; ", hatalar)}");
+                        continue;
+                    }
+
+                    string Hucre(string ad) => sutunlar[sutunHaritasi[ad]];
+
+                    // Id 0 verilir: veritabanı kendi Id'sini atar, CSV'deki id ile çakışma olmaz.
+                    // (CSV'deki id yine de SatiriDenetle'de sayı mı diye kontrol edilir.)
+                    // Parola düz metin saklanmaz; özeti (hash) alınıp öyle kaydedilir.
                     Ogrenci yeniOgrenci = new Ogrenci(
-                            id,
-                            eposta,
-                            parolaOzeti,
-                            tcKimlikNo,
-                            ogrenciNo,
-                            ad,
-                            soyad,
-                            uyruk,
-                            bolum,
+                            0,
+                            Hucre("eposta"),
+                            Kullanici.ParolayiOzetle(Hucre("parolaozeti")),
+                            Hucre("tckimlikno"),
+                            Hucre("ogrencino"),
+                            Hucre("ad"),
+                            Hucre("soyad"),
+                            Hucre("uyruk"),
+                            Hucre("bolum"),
                             dogumTarihi,
-                            adres,
-                            telefon,
-                            ek16TeslimYili,
+                            Hucre("ikametgahadresi"),
+                            Hucre("telefon"),
+                            Hucre("ek16teslimyili"),
                             tamamlananStajGunu,
-                            saglikSigortasiVarMi);
+                            saglikYardimStatusu);
 
-                            this.OgrenciListesi.Add(yeniOgrenci);
-
+                    this.OgrenciListesi.Add(yeniOgrenci);
+                    gorulenOgrenciNolar.Add(yeniOgrenci.OgrenciNo);
+                    gorulenEpostalar.Add(yeniOgrenci.Eposta);
                 }
-
-                               
-
-                Console.WriteLine($"Başarılı: Toplam {this.OgrenciListesi.Count} öğrenci sisteme aktarıldı.");
-                return true;
+                catch (Exception ex)
+                {
+                    AtlananSatirlar.Add($"Satır {satirNo}: beklenmeyen hata ({ex.Message})");
+                }
             }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"Veri seti okunurken bir hata oluştu: {ex.Message}");
-                return false;
-            }
+
+            Console.WriteLine($"Toplam {this.OgrenciListesi.Count} öğrenci okundu, {this.AtlananSatirlar.Count} satır atlandı.");
+            return true;
         }
 
-        
+        // Bir satırı kurallara göre denetler; bulunan tüm hataları liste olarak döner.
+        // Liste boşsa satır geçerlidir ve out parametreleri dönüştürülmüş değerleri taşır.
+        private static List<string> SatiriDenetle(
+            string[] sutunlar,
+            int baslikSutunSayisi,
+            Dictionary<string, int> harita,
+            HashSet<string> gorulenOgrenciNolar,
+            HashSet<string> gorulenEpostalar,
+            out int id,
+            out DateTime dogumTarihi,
+            out int tamamlananStajGunu,
+            out int saglikYardimStatusu)
+        {
+            var hatalar = new List<string>();
+            id = 0;
+            dogumTarihi = default;
+            tamamlananStajGunu = 0;
+            saglikYardimStatusu = 0;
+
+            // 1) Sütun sayısı: eksik/fazla sütunda değerler kayar, diğer kontroller anlamsız olur.
+            if (sutunlar.Length != baslikSutunSayisi)
+            {
+                hatalar.Add($"sütun sayısı {sutunlar.Length}, başlıkta {baslikSutunSayisi} olmalı");
+                return hatalar;
+            }
+
+            string Hucre(string ad) => sutunlar[harita[ad]];
+
+            // 2) Boş olamaz alanlar
+            foreach (var ad in BosOlamazSutunlar)
+            {
+                if (string.IsNullOrWhiteSpace(Hucre(ad)))
+                    hatalar.Add($"{ad} boş olamaz");
+            }
+
+            // 3) id sayı olmalı
+            if (!string.IsNullOrWhiteSpace(Hucre("id")) && !int.TryParse(Hucre("id"), out id))
+                hatalar.Add($"id sayı değil (\"{Hucre("id")}\")");
+
+            // 4) Uyruk ve buna göre TC / yabancı kimlik no kuralları
+            string tc = Hucre("tckimlikno");
+            if (!UyrukCevirici.TryCevir(Hucre("uyruk"), out UyrukTuru uyruk))
+            {
+                hatalar.Add($"uyruk tanınmıyor (\"{Hucre("uyruk")}\")");
+            }
+            else if (!string.IsNullOrWhiteSpace(tc))
+            {
+                bool sadeceRakam = tc.All(char.IsAsciiDigit);
+
+                if (tc.Length != 11)
+                    hatalar.Add($"TC kimlik no 11 haneli değil ({tc.Length} hane)");
+                else if (!sadeceRakam)
+                    hatalar.Add("TC kimlik no sadece rakamlardan oluşmalı");
+                else if (uyruk == UyrukTuru.TC && tc[0] == '0')
+                    hatalar.Add("TC kimlik no 0 ile başlayamaz");
+                else if (uyruk == UyrukTuru.Yabanci && !tc.StartsWith("99"))
+                    hatalar.Add("yabancı kimlik no 99 ile başlamalı");
+            }
+
+            // 5) Doğum tarihi
+            if (!DateTime.TryParseExact(Hucre("dogumtarihi"), TarihFormatlari, CultureInfo.InvariantCulture,
+                                        DateTimeStyles.None, out dogumTarihi))
+                hatalar.Add($"doğum tarihi geçersiz (\"{Hucre("dogumtarihi")}\")");
+
+            // 6) Tamamlanan staj günü sayı olmalı
+            if (!int.TryParse(Hucre("tamamlananstajgunu"), out tamamlananStajGunu))
+                hatalar.Add($"tamamlanan staj günü sayı değil (\"{Hucre("tamamlananstajgunu")}\")");
+
+            // 7) Sağlık yardım statüsü resmi Ek-16'daki seçeneklerden biri (1-6) olmalı
+            if (!int.TryParse(Hucre("saglikyardimistatusu"), out saglikYardimStatusu)
+                || saglikYardimStatusu < 1 || saglikYardimStatusu > 6)
+                hatalar.Add($"sağlık yardımı statüsü 1-6 arasında bir sayı değil (\"{Hucre("saglikyardimistatusu")}\")");
+
+            // 8) Aynı dosyada daha önce geçen öğrenci no / e-posta
+            if (!string.IsNullOrWhiteSpace(Hucre("ogrencino")) && gorulenOgrenciNolar.Contains(Hucre("ogrencino")))
+                hatalar.Add($"öğrenci no {Hucre("ogrencino")} dosyada tekrar ediyor");
+            if (!string.IsNullOrWhiteSpace(Hucre("eposta")) && gorulenEpostalar.Contains(Hucre("eposta")))
+                hatalar.Add($"e-posta {Hucre("eposta")} dosyada tekrar ediyor");
+
+            return hatalar;
+        }
+
+
         public bool Ek16VeOgrenciBilgileriniKarsilastir(Ogrenci sistemdekiOgrenci, string formTc, string formOgrenciNo, Ek16Belgesi belge)
         {
             bool uyusuyorMu = true;
@@ -139,13 +274,13 @@ namespace StajSistemi.Modeller
 
             return uyusuyorMu;
         }
-        
+
         public Ogrenci OgrenciBulTc(string tcKimlikNo)
         {
             return this.OgrenciListesi.Find(o => o.TcKimlikNo == tcKimlikNo);
         }
 
-        
+
         public Ogrenci OgrenciBulNumara(string ogrenciNo)
         {
             return this.OgrenciListesi.Find(o => o.OgrenciNo == ogrenciNo);

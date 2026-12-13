@@ -1,45 +1,111 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations.Schema;
 
 namespace StajSistemi.Modeller
 {
+    // Resmi Ek-16 (Staj Kabul Formu) üzerindeki bütün alanları taşıyan model.
+    // Alanlar görüntü işleme servisinin (GorselIslemeApi) okuduğu değerlerle doldurulur.
     public class Ek16Belgesi
     {
-        // 1. Temel Tanımlayıcılar ve Dosya Bilgileri
+
         public int Id { get; set; }
         public int OgrenciId { get; set; }
-        public string TcKimlikNo { get; set; } = string.Empty;
         public string DosyaAdi { get; set; } = string.Empty;
         public string DosyaYolu { get; set; } = string.Empty;
         public string DosyaFormati { get; set; } = string.Empty;
         public string GoogleFormUrl { get; set; } = string.Empty;
+        public DateTime YuklemeTarihi { get; set; } = DateTime.Now;
 
-        // 2. Staj Takvim Bilgileri
+        // Görüntü işleme servisinin belgeyi nasıl okuduğu: "docx", "pdf", "ocr", "pdf-tarama→ocr" ...
+        public string OkumaKaynagi { get; set; } = string.Empty;
+
+        // Belge görüntüden (fotoğraf, tarama) OCR ile okunduysa true; OCR harf karıştırabilir
+        [NotMapped]
+        public bool GoruntudenOkunduMu => OkumaKaynagi.Contains("ocr", StringComparison.OrdinalIgnoreCase);
+
+        // Admin elle inceleyip "Hatalı / Eksik" yaptığında yazdığı not (öğrenci panelinde görünür)
+        public string AdminNotu { get; set; } = string.Empty;
+
+        // ---- ÖĞRENCİNİN bölümü ----
+        public string TcKimlikNo { get; set; } = string.Empty;
+        public string Uyruk { get; set; } = string.Empty;
+        public string AdSoyad { get; set; } = string.Empty;
+        public DateTime? DogumTarihi { get; set; }
+        public string OgrenciNo { get; set; } = string.Empty;
+        public int? OncekiStajGunu { get; set; }
+
+        // Stajın yapılacağı öğretim yılı, örn. "2026-2027 Bahar" (6.3 öğretim yılı tutarlılığı)
+        public string OgretimYili { get; set; } = string.Empty;
+
+        // Öğrencinin belgede yazan iletişim bilgileri (6.1 alan format kontrolleri)
+        public string OgrenciAdresi { get; set; } = string.Empty;
+        public string OgrenciTelefonu { get; set; } = string.Empty;
+        public string OgrenciEposta { get; set; } = string.Empty;
+
+        // Sağlık yardım statüsü 1-6. Hiçbir kutu işaretli değilse null, birden fazla işaretliyse 0.
+        public int? SaglikYardimStatusu { get; set; }
+
+        // ---- STAJ YAPILAN YERİN bölümü ----
+        public string FirmaAdi { get; set; } = string.Empty;
+        public string FirmaHizmetAlani { get; set; } = string.Empty;
+        public string FirmaTelefonu { get; set; } = string.Empty;
+        public string FirmaFaksNo { get; set; } = string.Empty;
+        public string FirmaEposta { get; set; } = string.Empty;
+        public string FirmaWebAdresi { get; set; } = string.Empty;
+        public string FirmaAdresi { get; set; } = string.Empty;
+
+        // E/H alanları: null = belgede boş ya da okunamadı
+        public bool? YurtdisiStajiMi { get; set; }
+        public bool? HaftaSonuCalisiliyorMu { get; set; }
+        public bool? UcretAliyorMu { get; set; }
+
+        public int? CalisanSayisi { get; set; }
+        public int? IsyerindekiMuhendisSayisi { get; set; }
+
+        // Mühendis sayısı 5'in altındaysa öğrenci, mühendisin mezun olduğu bölümü panelden girer (6.5)
+        public string MuhendisBolumu { get; set; } = string.Empty;
+
+        // Belgede yazan staj tarihleri ve gün sayısı (okunamazsa varsayılan değerde kalır)
         public DateTime BaslangicTarihi { get; set; }
         public DateTime BitisTarihi { get; set; }
         public int ToplamIsGunu { get; set; }
-        public DateTime YuklemeTarihi { get; set; } = DateTime.Now;
+
+        // Öğrencinin panelde seçtiği tarih aralığı ve haftalık çalışma günleri (6.3).
+        // Sistem iş gününü bunlarla hesaplar, sonra belgedeki tarih ve gün sayısıyla karşılaştırır.
+        public DateTime SecilenBaslangicTarihi { get; set; }
+        public DateTime SecilenBitisTarihi { get; set; }
         public List<DayOfWeek> SecilenHaftalikGunler { get; set; } = new();
 
-        // 3. Firma ve Yetkili Mühendis Bilgileri
-        public string FirmaAdi { get; set; } = string.Empty;
-        public string MuhendisAdi { get; set; } = string.Empty;
-        public string MuhendisUnvani { get; set; } = string.Empty;
-        public string MuhendisOdaSicilNo { get; set; } = string.Empty;
-        public int IsyerindekiMuhendisSayisi { get; set; } = 1;
-        public string MuhendisBolumu { get; set; } = string.Empty;
+        // ---- İŞVEREN VEYA YETKİLİNİN bölümü ----
+        public string IsverenAdSoyad { get; set; } = string.Empty;
+        public string IsverenUnvani { get; set; } = string.Empty;
+        public string IsverenEposta { get; set; } = string.Empty;
+        public string IsverenTelefonu { get; set; } = string.Empty;
 
-        // 4. Onay ve Kaşe Alanları (PDF 6.4)
+        // ---- Onay kısımları ----
+        // Kaşe/imza dolu olmalı; öğrenci ve danışman onay kısımları teslim aşamasında boş olmalı
         public bool KaseVeImzaVarMi { get; set; } = true;
         public bool OgrenciOnayVarMi { get; set; } = false;
         public bool DanismanOnayVarMi { get; set; } = false;
 
-        // 5. Durum ve Denetim Bilgileri
+        // Görüntü işleme servisinin belgede boş bulduğu ve okuyamadığı alanlar (raporda gösterilir)
+        public List<string> BosAlanlar { get; set; } = new();
+        public List<string> OkunamayanAlanlar { get; set; } = new();
+
+        // Belgeden okunamayan alanların anahtarları (ör. "DogumTarihi", "KaseImza"). Veri tabanına yazılmaz;
+        // yükleme sırasında doldurulur. Kurallar bu alanları hata saymaz, "elle kontrol gerekli" olarak bildirir.
+        [NotMapped]
+        public HashSet<string> OkunamayanAnahtarlar { get; set; } = new();
+
+        public bool OkunamadiMi(string anahtar) => OkunamayanAnahtarlar.Contains(anahtar);
+
+
         public BelgeStatusu Durum { get; set; } = BelgeStatusu.Yuklendi;
         public bool KilitliMi { get; set; } = false;
         public List<string> HataKayitlari { get; set; } = new();
 
-        // Parametresiz kurucu (Form binding ve nesne başlatma kolaylığı için)
+
         public Ek16Belgesi()
         {
             YuklemeTarihi = DateTime.Now;
@@ -49,7 +115,7 @@ namespace StajSistemi.Modeller
             };
         }
 
-        // Dolu kurucu metot
+
         public Ek16Belgesi(
             int id,
             int ogrenciId,
@@ -62,9 +128,6 @@ namespace StajSistemi.Modeller
             DateTime bitisTarihi,
             int toplamIsGunu,
             string firmaAdi,
-            string muhendisAdi,
-            string muhendisUnvani,
-            string muhendisOdaSicilNo,
             List<DayOfWeek>? secilenHaftalikGunler = null
         ) : this()
         {
@@ -79,9 +142,6 @@ namespace StajSistemi.Modeller
             BitisTarihi = bitisTarihi;
             ToplamIsGunu = toplamIsGunu;
             FirmaAdi = firmaAdi;
-            MuhendisAdi = muhendisAdi;
-            MuhendisUnvani = muhendisUnvani;
-            MuhendisOdaSicilNo = muhendisOdaSicilNo;
 
             if (secilenHaftalikGunler != null && secilenHaftalikGunler.Count > 0)
             {
@@ -115,9 +175,10 @@ namespace StajSistemi.Modeller
             Durum = yeniDurum;
         }
 
+        // Okunamayan alan varsa belge otomatik tamamlanmaz: elle kontrol gerektiği için "İnceleniyor" kalır
         public void BelgeyiOnayla()
         {
-            if (HataKayitlari.Count == 0 && KaseVeImzaVarMi)
+            if (HataKayitlari.Count == 0 && KaseVeImzaVarMi && OkunamayanAlanlar.Count == 0)
             {
                 Durum = BelgeStatusu.Onaylandi;
                 BelgeyiTamamla();
@@ -138,9 +199,43 @@ namespace StajSistemi.Modeller
             return Durum != BelgeStatusu.Tamamlandi && !KilitliMi;
         }
 
+        // ---- Admin'in elle incelemesi: İnceleniyor → Onaylandı → Tamamlandı, ya da not ile Hatalı / Eksik ----
+
+        public bool AdminOnaylayabilirMi => Durum == BelgeStatusu.Inceleniyor && !KilitliMi;
+        public bool AdminTamamlayabilirMi => Durum == BelgeStatusu.Onaylandi && !KilitliMi;
+        public bool AdminHataliIsaretleyebilirMi =>
+            (Durum == BelgeStatusu.Inceleniyor || Durum == BelgeStatusu.Onaylandi) && !KilitliMi;
+
+        public bool AdminOnayla()
+        {
+            if (!AdminOnaylayabilirMi) return false;
+            Durum = BelgeStatusu.Onaylandi;
+            AdminNotu = string.Empty;
+            return true;
+        }
+
+        public bool AdminTamamla()
+        {
+            if (!AdminTamamlayabilirMi) return false;
+            BelgeyiTamamla(); // Tamamlandı + kilitli
+            return true;
+        }
+
+        // Admin'in notu hem belgenin hata kayıtlarına hem de öğrencinin göreceği AdminNotu alanına yazılır
+        public bool AdminHataliIsaretle(string not)
+        {
+            if (!AdminHataliIsaretleyebilirMi || string.IsNullOrWhiteSpace(not)) return false;
+            AdminNotu = not.Trim();
+            HataEkle($"[Admin incelemesi] {AdminNotu}");
+            return true;
+        }
+
+        // Admin kilidi açınca belge tekrar "İnceleniyor" olur; böylece
+        // OgrenciDuzenleyebilirMi() true döner ve öğrenci yeniden yükleyebilir.
         public void AdminGuncellemeIzniVer()
         {
             KilitliMi = false;
+            Durum = BelgeStatusu.Inceleniyor;
         }
     }
 }
