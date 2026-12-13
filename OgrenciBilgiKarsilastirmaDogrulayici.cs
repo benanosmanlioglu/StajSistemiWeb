@@ -182,8 +182,16 @@ namespace StajSistemi.Dogrulama.Kurallar
             Regex.Replace(metin.Trim(), @"\s+", " ").ToUpper(TurkceKultur);
 
         // Virgül çevresindeki boşluk farkı da uyuşmazlık sayılmaz
-        private static string AdresiNormallestir(string adres) =>
-            Regex.Replace(MetniNormallestir(adres), @"\s*,\s*", ", ");
+        // Adres anahtar kelimelere göre parçalanabiliyorsa (AdresAyristirici) parçalardan tek biçim kurulur:
+        // virgül, boşluk ve "Mahallesi"/"Mah." gibi yazım farkları fark sayılmaz. Parçalanamazsa
+        // eskisi gibi yalnızca boşluk ve büyük/küçük harf normalize edilir.
+        private static string AdresiNormallestir(string adres)
+        {
+            var parcalar = AdresAyristirici.Ayristir(adres);
+            return parcalar.TamMi
+                ? Regex.Replace(parcalar.Normal(TurkceKultur), @"\s+", " ")
+                : Regex.Replace(MetniNormallestir(adres), @"\s*,\s*", ", ");
+        }
 
         // +90 555 111 22 33, 0555 111 22 33 ve 5551112233 aynı numaradır: son 10 rakam karşılaştırılır
         private static string TelefonuNormallestir(string telefon)
