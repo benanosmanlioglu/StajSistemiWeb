@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="GorselIslemeApi/GorselIslemeApi.csproj" />
+  <Project Path="StajSistemiWeb.csproj" />
+</Solution>

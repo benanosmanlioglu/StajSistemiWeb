@@ -6,4 +6,12 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
 
+  <!-- Görüntü işleme API'si aynı klasörde ayrı bir projedir; web projesi onun dosyalarını derlemez -->
+  <ItemGroup>
+    <Compile Remove="GorselIslemeApi\**" />
+    <Content Remove="GorselIslemeApi\**" />
+    <EmbeddedResource Remove="GorselIslemeApi\**" />
+    <None Remove="GorselIslemeApi\**" />
+  </ItemGroup>
+
 </Project>

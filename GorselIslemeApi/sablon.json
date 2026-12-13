@@ -1,0 +1,108 @@
+{
+  "Sablon": {
+    "Tablolar": [
+      {
+        "Ad": "Öğrencinin",
+        "SatirSayisi": 5,
+        "Alanlar": [
+          { "Anahtar": "TcKimlikUyruk", "Etiket": "T.C. Kimlik No", "Satir": 0, "Sutun": 1, "Bicim": "TcUyruk" },
+          { "Anahtar": "Bolum", "Etiket": "Bölümü", "Satir": 0, "Sutun": 3, "Bicim": "Metin" },
+          { "Anahtar": "AdSoyad", "Etiket": "Adı Soyadı", "Satir": 1, "Sutun": 1, "Bicim": "AdSoyad" },
+          { "Anahtar": "OncekiStajGunu", "Etiket": "Daha Önce Yaptığı Staj Gün Sayısı", "Satir": 1, "Sutun": 3, "Bicim": "Sayi" },
+          { "Anahtar": "DogumTarihi", "Etiket": "Doğum Tarihi", "Satir": 2, "Sutun": 1, "Bicim": "Tarih" },
+          { "Anahtar": "OgretimYili", "Etiket": "Öğretim Yılı", "Satir": 2, "Sutun": 3, "Bicim": "OgretimYili" },
+          { "Anahtar": "OgrenciNo", "Etiket": "Öğrenci Numarası", "Satir": 3, "Sutun": 1, "Bicim": "OgrenciNo" },
+          { "Anahtar": "EpostaTelefon", "Etiket": "E-Posta Adresi", "Satir": 3, "Sutun": 3, "Bicim": "EpostaTelefon" },
+          { "Anahtar": "IkametgahAdresi", "Etiket": "İkametgâh Adresi", "Satir": 4, "Sutun": 1, "Bicim": "Metin" },
+          { "Anahtar": "SaglikYardimStatusu", "Etiket": "Sağlık Yardım Statüsü", "Tur": "Kutu", "Satir": 4, "Sutun": 3 }
+        ]
+      },
+      {
+        "Ad": "Staj Yapılan Yerin",
+        "SatirSayisi": 8,
+        "Alanlar": [
+          { "Anahtar": "FirmaAdi", "Etiket": "Adı", "Satir": 0, "Sutun": 1, "Bicim": "Metin" },
+          { "Anahtar": "YurtdisiStaji", "Etiket": "Yurtdışı Stajı", "Satir": 0, "Sutun": 3, "Bicim": "EvetHayir" },
+          { "Anahtar": "HizmetAlani", "Etiket": "Hizmet Alanı", "Satir": 1, "Sutun": 1, "Bicim": "Metin" },
+          { "Anahtar": "StajBaslamaTarihi", "Etiket": "Staj Başlama Tarihi", "Satir": 1, "Sutun": 3, "Bicim": "Tarih" },
+          { "Anahtar": "FirmaTelefon", "Etiket": "Telefon No", "Satir": 2, "Sutun": 1, "Bicim": "Telefon" },
+          { "Anahtar": "StajBitisTarihi", "Etiket": "Staj Bitiş Tarihi", "Satir": 2, "Sutun": 3, "Bicim": "Tarih" },
+          { "Anahtar": "FirmaFaks", "Etiket": "Faks No", "Satir": 3, "Sutun": 1, "Bicim": "Telefon" },
+          { "Anahtar": "StajGunSayisi", "Etiket": "Staj Gün Sayısı", "Satir": 3, "Sutun": 3, "Bicim": "Sayi" },
+          { "Anahtar": "FirmaEposta", "Etiket": "E-Posta Adresi", "Satir": 4, "Sutun": 1, "Bicim": "Eposta" },
+          { "Anahtar": "HaftaSonuCalisma", "Etiket": "Hafta Sonu Çalışılıyor", "Satir": 4, "Sutun": 3, "Bicim": "EvetHayir" },
+          { "Anahtar": "FirmaWeb", "Etiket": "Web Adresi", "Satir": 5, "Sutun": 1, "Bicim": "Web" },
+          { "Anahtar": "CalisanSayisi", "Etiket": "Çalışan Sayısı", "Satir": 5, "Sutun": 3, "Bicim": "Sayi" },
+          { "Anahtar": "MuhendisSayisi", "Etiket": "Mühendis Sayısı", "Satir": 6, "Sutun": 1, "Bicim": "Sayi" },
+          { "Anahtar": "UcretAliyor", "Etiket": "Ücret Alıyor", "Satir": 6, "Sutun": 3, "Bicim": "EvetHayir" },
+          { "Anahtar": "FirmaAdres", "Etiket": "Adres Bilgisi", "Satir": 7, "Sutun": 1, "Bicim": "Metin" }
+        ]
+      },
+      {
+        "Ad": "İşveren veya Yetkilinin",
+        "SatirSayisi": 4,
+        "Alanlar": [
+          { "Anahtar": "IsverenAdSoyad", "Etiket": "Adı Soyadı", "Satir": 0, "Sutun": 1, "Bicim": "AdSoyad" },
+          { "Anahtar": "IsverenUnvan", "Etiket": "Görev / Unvanı", "Satir": 1, "Sutun": 1, "Bicim": "Metin" },
+          { "Anahtar": "IsverenEposta", "Etiket": "E-Posta Adresi", "Satir": 2, "Sutun": 1, "Bicim": "Eposta" },
+          { "Anahtar": "IsverenTelefon", "Etiket": "Telefon No", "Satir": 3, "Sutun": 1, "Bicim": "Telefon" }
+        ]
+      },
+      {
+        "Ad": "Onaylar",
+        "SatirSayisi": 1,
+        "Alanlar": []
+      }
+    ],
+
+    "SaglikKutulari": {
+      "Anahtar": "SaglikYardimStatusu", "KutuSayisi": 6,
+      "Tablo": 0, "Satir": 4, "Sutun": 3,
+      "X": 0, "Y": 0, "Genislik": 1, "Yukseklik": 1
+    },
+    "KaseBolgesi": {
+      "Tablo": 2, "Satir": 1, "Sutun": 2,
+      "X": 0, "Y": 0, "Genislik": 1, "Yukseklik": 1,
+      "SablonMetni": "İmza / Kaşe"
+    },
+    "OgrenciOnayBolgesi": {
+      "Tablo": 3, "Satir": 0, "Sutun": 0,
+      "X": 0, "Y": 0, "Genislik": 1, "Yukseklik": 1,
+      "SablonMetni": "Belge üzerindeki bilgilerin doğru olduğunu bildirir, staj yapacağım firmanın iş yeri kurallarına uyacağımı, öğrencilik sıfatına yakışmayan hiçbir eylem ve fiilde bulunmayacağıma, üniversitem ve fakültem adına iyi bir çalışma sergileyeceğimi arz ederim Tarih: İmza:"
+    },
+    "DanismanOnayBolgesi": {
+      "Tablo": 3, "Satir": 0, "Sutun": 1,
+      "X": 0, "Y": 0, "Genislik": 1, "Yukseklik": 1,
+      "SablonMetni": "Adı: Soyadı: Tarih: İmza:"
+    },
+
+    "Goruntu": {
+      "SablonGenislikPx": 1700,
+      "PdfDpi": 200,
+      "EgiklikDuzeltmeMaksDerece": 10,
+      "EgiklikDuzeltmeMinDerece": 0.2,
+      "EgiklikOlcumGenislikPx": 850,
+      "YatayCizgiMinPx": 60,
+      "DikeyCizgiMinPx": 30,
+      "TabloMinGenislikOrani": 0.5,
+      "HucreMinPx": 15,
+      "SatirToleransPx": 12,
+      "HucreKenarPayiPx": 4,
+      "TabloBulanikCekirdekPx": 5,
+      "IzgaraBirlestirmePx": 3,
+      "OcrHucrePayiPx": 2,
+      "OcrHucreBuyutme": 2.5,
+      "OcrKesitAraligiPx": 40,
+      "OcrNumaraSutunuPx": 120,
+      "MurekkepGriEsigi": 160,
+      "KelimeMaskePayiPx": 3,
+      "DoluAlanMurekkepEsigi": 0.01,
+      "KaseMurekkepEsigi": 0.02,
+      "OnayMurekkepEsigi": 0.006,
+      "KutuMinPx": 8,
+      "KutuMaksPx": 45,
+      "KutuIsaretEsigi": 0.12,
+      "MetinliPdfMinHarf": 30
+    }
+  }
+}
