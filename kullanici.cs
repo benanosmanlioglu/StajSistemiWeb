@@ -84,6 +84,12 @@ namespace StajSistemi.Modeller
             KilitliMi = true;
         }
 
+        // Öğrenci hesap bilgilerini panelden düzeltince e-posta da değişebilir (benzersizlik sayfada denetlenir)
+        public void EpostayiGuncelle(string yeniEposta)
+        {
+            this.Eposta = yeniEposta;
+        }
+
         // Admin, hatalı girişlerle kilitlenen hesabı açar; deneme sayacı da sıfırlanır
         public void HesapKilidiniAc()
         {

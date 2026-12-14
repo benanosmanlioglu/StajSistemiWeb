@@ -5,8 +5,8 @@ using System.IO;
 using System.Linq;
 
 
-    // Sisteme toplu olarak yüklenen öğrenci veri seti dosyasını (CSV formatında)
-    // okuyarak bellekte Ogrenci nesnelerine dönüştüren ve yöneten servis sınıfıdır.
+    // Admin'in yüklediği öğrenci veri seti dosyasını (CSV formatında) okuyarak VeriSetiKaydi nesnelerine
+    // dönüştüren servis sınıfıdır. Veri seti hesap oluşturmaz: öğrenciler hesaplarını kendileri açar.
 
 
 namespace StajSistemi.Modeller
@@ -14,7 +14,7 @@ namespace StajSistemi.Modeller
 
     public class OgrenciVeriSetiYoneticisi
     {
-        public List<Ogrenci> OgrenciListesi { get; private set; }
+        public List<VeriSetiKaydi> KayitListesi { get; private set; }
 
         // Yüklenemeyen her satır sebebiyle birlikte buraya eklenir.
         // Örnek: "Satır 7: TC kimlik no 11 haneli değil"
@@ -23,10 +23,17 @@ namespace StajSistemi.Modeller
         // Dosyanın tamamı okunamadığında (dosya yok, boş, zorunlu sütun eksik) sebebi
         public string? DosyaHatasi { get; private set; }
 
+        // Dosyada bulunup okunmayan sütunlar (ör. "parolaozeti"): sayfada bilgi olarak gösterilir
+        public List<string> YokSayilanSutunlar { get; private set; } = new();
+
+        // Veri setinde şifre tutulmaz; eski biçimdeki dosyalarda bu sütunlar varsa okunmaz.
+        // "id" de okunmaz: kaydın kimliğini veri tabanı verir, eşleştirme öğrenci no ile yapılır.
+        private static readonly string[] YokSayilacakSutunlar = { "id", "parolaozeti", "parola", "sifre", "password" };
+
         // CSV'de mutlaka bulunması gereken sütunlar (BasligiTemizle'den geçmiş halleri)
         private static readonly string[] ZorunluSutunlar =
         {
-            "id", "eposta", "parolaozeti", "tckimlikno", "ogrencino", "ad", "soyad",
+            "eposta", "tckimlikno", "ogrencino", "ad", "soyad",
             "dogumtarihi", "uyruk", "bolum", "ikametgahadresi", "ek16teslimyili",
             "telefon", "tamamlananstajgunu", "saglikyardimistatusu"
         };
@@ -34,7 +41,7 @@ namespace StajSistemi.Modeller
         // Boş bırakılamayacak sütunlar
         private static readonly string[] BosOlamazSutunlar =
         {
-            "id", "eposta", "ogrencino", "tckimlikno", "ad", "soyad"
+            "eposta", "ogrencino", "tckimlikno", "ad", "soyad"
         };
 
         // Kabul edilen doğum tarihi biçimleri
@@ -42,7 +49,7 @@ namespace StajSistemi.Modeller
 
         public OgrenciVeriSetiYoneticisi()
         {
-            this.OgrenciListesi = new List<Ogrenci>();
+            this.KayitListesi = new List<VeriSetiKaydi>();
             this.AtlananSatirlar = new List<string>();
         }
         private static string BasligiTemizle(string baslik)
@@ -100,6 +107,8 @@ namespace StajSistemi.Modeller
                 }
             }
 
+            YokSayilanSutunlar = YokSayilacakSutunlar.Where(sutunHaritasi.ContainsKey).ToList();
+
             // Başlıkta zorunlu sütunlardan biri yoksa hiçbir satır okunamaz; dosya reddedilir.
             var eksikSutunlar = ZorunluSutunlar.Where(s => !sutunHaritasi.ContainsKey(s)).ToList();
             if (eksikSutunlar.Count > 0)
@@ -128,7 +137,7 @@ namespace StajSistemi.Modeller
 
                     List<string> hatalar = SatiriDenetle(sutunlar, baslikSutunSayisi, sutunHaritasi,
                                                          gorulenOgrenciNolar, gorulenEpostalar,
-                                                         out _, out DateTime dogumTarihi,
+                                                         out DateTime dogumTarihi,
                                                          out int tamamlananStajGunu, out int saglikYardimStatusu);
 
                     if (hatalar.Count > 0)
@@ -139,29 +148,27 @@ namespace StajSistemi.Modeller
 
                     string Hucre(string ad) => sutunlar[sutunHaritasi[ad]];
 
-                    // Id 0 verilir: veritabanı kendi Id'sini atar, CSV'deki id ile çakışma olmaz.
-                    // (CSV'deki id yine de SatiriDenetle'de sayı mı diye kontrol edilir.)
-                    // Parola düz metin saklanmaz; özeti (hash) alınıp öyle kaydedilir.
-                    Ogrenci yeniOgrenci = new Ogrenci(
-                            0,
-                            Hucre("eposta"),
-                            Kullanici.ParolayiOzetle(Hucre("parolaozeti")),
-                            Hucre("tckimlikno"),
-                            Hucre("ogrencino"),
-                            Hucre("ad"),
-                            Hucre("soyad"),
-                            Hucre("uyruk"),
-                            Hucre("bolum"),
-                            dogumTarihi,
-                            Hucre("ikametgahadresi"),
-                            Hucre("telefon"),
-                            Hucre("ek16teslimyili"),
-                            tamamlananStajGunu,
-                            saglikYardimStatusu);
+                    // Id'yi veritabanı verir. Şifre sütunu varsa da okunmaz (YokSayilanSutunlar).
+                    var kayit = new VeriSetiKaydi
+                    {
+                        Eposta = Hucre("eposta"),
+                        TcKimlikNo = Hucre("tckimlikno"),
+                        OgrenciNo = Hucre("ogrencino"),
+                        Ad = Hucre("ad"),
+                        Soyad = Hucre("soyad"),
+                        Uyruk = Hucre("uyruk"),
+                        Bolum = Hucre("bolum"),
+                        DogumTarihi = dogumTarihi,
+                        Adres = Hucre("ikametgahadresi"),
+                        Telefon = Hucre("telefon"),
+                        Ek16TeslimYili = Hucre("ek16teslimyili"),
+                        TamamlananStajGunu = tamamlananStajGunu,
+                        SaglikYardimStatusu = saglikYardimStatusu
+                    };
 
-                    this.OgrenciListesi.Add(yeniOgrenci);
-                    gorulenOgrenciNolar.Add(yeniOgrenci.OgrenciNo);
-                    gorulenEpostalar.Add(yeniOgrenci.Eposta);
+                    this.KayitListesi.Add(kayit);
+                    gorulenOgrenciNolar.Add(kayit.OgrenciNo);
+                    gorulenEpostalar.Add(kayit.Eposta);
                 }
                 catch (Exception ex)
                 {
@@ -169,7 +176,7 @@ namespace StajSistemi.Modeller
                 }
             }
 
-            Console.WriteLine($"Toplam {this.OgrenciListesi.Count} öğrenci okundu, {this.AtlananSatirlar.Count} satır atlandı.");
+            Console.WriteLine($"Toplam {this.KayitListesi.Count} öğrenci okundu, {this.AtlananSatirlar.Count} satır atlandı.");
             return true;
         }
 
@@ -181,13 +188,11 @@ namespace StajSistemi.Modeller
             Dictionary<string, int> harita,
             HashSet<string> gorulenOgrenciNolar,
             HashSet<string> gorulenEpostalar,
-            out int id,
             out DateTime dogumTarihi,
             out int tamamlananStajGunu,
             out int saglikYardimStatusu)
         {
             var hatalar = new List<string>();
-            id = 0;
             dogumTarihi = default;
             tamamlananStajGunu = 0;
             saglikYardimStatusu = 0;
@@ -208,11 +213,7 @@ namespace StajSistemi.Modeller
                     hatalar.Add($"{ad} boş olamaz");
             }
 
-            // 3) id sayı olmalı
-            if (!string.IsNullOrWhiteSpace(Hucre("id")) && !int.TryParse(Hucre("id"), out id))
-                hatalar.Add($"id sayı değil (\"{Hucre("id")}\")");
-
-            // 4) Uyruk ve buna göre TC / yabancı kimlik no kuralları
+            // 3) Uyruk ve buna göre TC / yabancı kimlik no kuralları
             string tc = Hucre("tckimlikno");
             if (!UyrukCevirici.TryCevir(Hucre("uyruk"), out UyrukTuru uyruk))
             {
@@ -232,58 +233,27 @@ namespace StajSistemi.Modeller
                     hatalar.Add("yabancı kimlik no 99 ile başlamalı");
             }
 
-            // 5) Doğum tarihi
+            // 4) Doğum tarihi
             if (!DateTime.TryParseExact(Hucre("dogumtarihi"), TarihFormatlari, CultureInfo.InvariantCulture,
                                         DateTimeStyles.None, out dogumTarihi))
                 hatalar.Add($"doğum tarihi geçersiz (\"{Hucre("dogumtarihi")}\")");
 
-            // 6) Tamamlanan staj günü sayı olmalı
+            // 5) Tamamlanan staj günü sayı olmalı
             if (!int.TryParse(Hucre("tamamlananstajgunu"), out tamamlananStajGunu))
                 hatalar.Add($"tamamlanan staj günü sayı değil (\"{Hucre("tamamlananstajgunu")}\")");
 
-            // 7) Sağlık yardım statüsü resmi Ek-16'daki seçeneklerden biri (1-6) olmalı
+            // 6) Sağlık yardım statüsü resmi Ek-16'daki seçeneklerden biri (1-6) olmalı
             if (!int.TryParse(Hucre("saglikyardimistatusu"), out saglikYardimStatusu)
                 || saglikYardimStatusu < 1 || saglikYardimStatusu > 6)
                 hatalar.Add($"sağlık yardımı statüsü 1-6 arasında bir sayı değil (\"{Hucre("saglikyardimistatusu")}\")");
 
-            // 8) Aynı dosyada daha önce geçen öğrenci no / e-posta
+            // 7) Aynı dosyada daha önce geçen öğrenci no / e-posta
             if (!string.IsNullOrWhiteSpace(Hucre("ogrencino")) && gorulenOgrenciNolar.Contains(Hucre("ogrencino")))
                 hatalar.Add($"öğrenci no {Hucre("ogrencino")} dosyada tekrar ediyor");
             if (!string.IsNullOrWhiteSpace(Hucre("eposta")) && gorulenEpostalar.Contains(Hucre("eposta")))
                 hatalar.Add($"e-posta {Hucre("eposta")} dosyada tekrar ediyor");
 
             return hatalar;
-        }
-
-
-        public bool Ek16VeOgrenciBilgileriniKarsilastir(Ogrenci sistemdekiOgrenci, string formTc, string formOgrenciNo, Ek16Belgesi belge)
-        {
-            bool uyusuyorMu = true;
-
-            if (sistemdekiOgrenci.TcKimlikNo != formTc)
-            {
-                belge.HataEkle("Ek-16 formundaki T.C. Kimlik No ile sistemdeki kayıt uyuşmuyor!");
-                uyusuyorMu = false;
-            }
-
-            if (sistemdekiOgrenci.OgrenciNo != formOgrenciNo)
-            {
-                belge.HataEkle("Ek-16 formundaki Öğrenci No ile sistemdeki kayıt uyuşmuyor!");
-                uyusuyorMu = false;
-            }
-
-            return uyusuyorMu;
-        }
-
-        public Ogrenci OgrenciBulTc(string tcKimlikNo)
-        {
-            return this.OgrenciListesi.Find(o => o.TcKimlikNo == tcKimlikNo);
-        }
-
-
-        public Ogrenci OgrenciBulNumara(string ogrenciNo)
-        {
-            return this.OgrenciListesi.Find(o => o.OgrenciNo == ogrenciNo);
         }
     }
 }

@@ -15,6 +15,9 @@ namespace StajSistemi.Veri
         public DbSet<Ek16Belgesi> Ek16Belgeleri => Set<Ek16Belgesi>();
         public DbSet<GirisLogu> GirisLoglari => Set<GirisLogu>();
 
+        // Admin'in yüklediği öğrenci veri seti (CSV). Hesaplardan ayrıdır; yalnızca karşılaştırma için kullanılır.
+        public DbSet<VeriSetiKaydi> VeriSetiKayitlari => Set<VeriSetiKaydi>();
+
         // Belgenin son denetimindeki kural sonuçları (admin belge detay sayfasında kural raporu olarak görünür)
         public DbSet<DogrulamaKaydi> DogrulamaKayitlari => Set<DogrulamaKaydi>();
 
@@ -40,7 +43,8 @@ namespace StajSistemi.Veri
             modelBuilder.Entity<Ogrenci>(e =>
             {
                 e.HasIndex(o => o.OgrenciNo).IsUnique();
-                e.HasIndex(o => o.TcKimlikNo);
+                // Öğrenciler hesabı kendileri açar: aynı TC ile ikinci hesap açılamaz
+                e.HasIndex(o => o.TcKimlikNo).IsUnique();
 
                 // Bir öğrencinin birden çok Ek-16 belgesi olabilir (1 - N)
                 e.HasMany(o => o.YuklenenBelgeler)
@@ -57,6 +61,14 @@ namespace StajSistemi.Veri
                 e.Property(b => b.GoogleFormDurumu).HasConversion<string>();
                 // List<DayOfWeek> ve List<string> alanları EF Core tarafından
                 // otomatik olarak JSON metni şeklinde tek kolonda saklanır.
+            });
+
+            modelBuilder.Entity<VeriSetiKaydi>(e =>
+            {
+                e.ToTable("VeriSetiKayitlari");
+                // Veri seti yeniden yüklenince kayıtlar öğrenci no'ya göre güncellenir
+                e.HasIndex(v => v.OgrenciNo).IsUnique();
+                e.HasIndex(v => v.TcKimlikNo);
             });
 
             modelBuilder.Entity<DogrulamaKaydi>(e =>

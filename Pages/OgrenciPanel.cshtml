@@ -10,6 +10,13 @@
         (DayOfWeek.Thursday, "Perşembe"), (DayOfWeek.Friday, "Cuma"), (DayOfWeek.Saturday, "Cumartesi")
     };
     var belge = Model.SonBelge;
+
+    var ogretimYillari = BelgeFormu.OgretimYiliSecenekleri();
+    if (!string.IsNullOrEmpty(Model.Form.OgretimYili) && !ogretimYillari.Contains(Model.Form.OgretimYili))
+        ogretimYillari.Insert(0, Model.Form.OgretimYili);
+
+    // E/H seçimi için iki radyo düğmesi
+    var ehSecenekleri = new (bool Deger, string Ad)[] { (true, "Evet (E)"), (false, "Hayır (H)") };
 }
 
 <div class="container py-4">
@@ -33,7 +40,7 @@
 
     <div class="row g-4">
 
-        <!-- SOL: 1. ve 2. adım -->
+        <!-- SOL: 1., 2. ve 3. adım -->
         <div class="col-lg-7">
             <div class="card shadow-sm border-0 rounded-3">
                 <div class="card-header bg-primary text-white py-3">
@@ -85,6 +92,54 @@
                                 }
                             </div>
 
+                            <!-- Öğrencinin beyanı: belgeden okunanlarla karşılaştırılır -->
+                            <h6 class="fw-bold text-primary">3. Staj Bilgileri</h6>
+                            <div class="form-text mb-2">Belgenizde yazan bilgileri girin; belgeden okunanlarla karşılaştırılır.</div>
+                            <div class="row g-2 mb-2">
+                                <div class="col-md-7">
+                                    <label asp-for="Form.FirmaAdi" class="form-label">Staj yapılan yerin adı</label>
+                                    <input asp-for="Form.FirmaAdi" class="form-control" required />
+                                </div>
+                                <div class="col-md-5">
+                                    <label asp-for="Form.OgretimYili" class="form-label">Öğretim yılı</label>
+                                    <select asp-for="Form.OgretimYili" class="form-select" required>
+                                        <option value="">Seçin</option>
+                                        @foreach (var y in ogretimYillari)
+                                        {
+                                            <option value="@y">@y</option>
+                                        }
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="row g-2 mb-4">
+                                <div class="col-md-4">
+                                    <div class="form-label mb-1">Yurt dışı stajı mı?</div>
+                                    @foreach (var s in ehSecenekleri)
+                                    {
+                                        <div class="form-check form-check-inline">
+                                            <input class="form-check-input" type="radio" name="Form.YurtdisiStajiMi" id="@($"yurtdisi_{s.Deger}")"
+                                                   value="@(s.Deger ? "true" : "false")" @(Model.Form.YurtdisiStajiMi == s.Deger ? "checked" : "") required />
+                                            <label class="form-check-label" for="@($"yurtdisi_{s.Deger}")">@s.Ad</label>
+                                        </div>
+                                    }
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="form-label mb-1">Ücret alıyor musunuz?</div>
+                                    @foreach (var s in ehSecenekleri)
+                                    {
+                                        <div class="form-check form-check-inline">
+                                            <input class="form-check-input" type="radio" name="Form.UcretAliyorMu" id="@($"ucret_{s.Deger}")"
+                                                   value="@(s.Deger ? "true" : "false")" @(Model.Form.UcretAliyorMu == s.Deger ? "checked" : "") required />
+                                            <label class="form-check-label" for="@($"ucret_{s.Deger}")">@s.Ad</label>
+                                        </div>
+                                    }
+                                </div>
+                                <div class="col-md-4">
+                                    <label asp-for="Form.MuhendisSayisi" class="form-label mb-1">İş yerindeki mühendis sayısı</label>
+                                    <input asp-for="Form.MuhendisSayisi" type="number" min="0" class="form-control" required />
+                                </div>
+                            </div>
+
                             <button type="submit" class="btn btn-primary w-100 py-2 fw-bold">
                                 Belgeyi Yükle ve Doğrula
                             </button>
@@ -97,7 +152,7 @@
             {
                 <!-- 6.5: 5'ten az mühendis varsa mühendisin mezun olduğu bölüm sorulur -->
                 <div class="alert alert-warning mt-4 mb-0" role="alert">
-                    <div class="fw-bold mb-1">İş yerindeki mühendis sayısı 5'in altında (@belge!.IsyerindekiMuhendisSayisi)</div>
+                    <div class="fw-bold mb-1">İş yerindeki mühendis sayısı 5'in altında (@(belge!.IsyerindekiMuhendisSayisi ?? belge.BeyanMuhendisSayisi))</div>
                     <div class="small mb-2">Lütfen staj yapacağınız yerdeki mühendisin mezun olduğu lisans bölümünü yazın.</div>
                     <form method="post" asp-page-handler="MuhendisBolumu" class="d-flex gap-2">
                         <input type="text" name="MuhendisBolumu" value="@Model.MuhendisBolumu" class="form-control"
@@ -108,27 +163,59 @@
             }
         </div>
 
-        <!-- SAĞ: kütük, durum, 3. ve 4. adım -->
+        <!-- SAĞ: hesap bilgileri, 4. ve 5. adım -->
         <div class="col-lg-5">
 
+            <!-- Hesap bilgileri: kayıtta girilen bilgiler; Ek-16'dan okunanlar bunlarla karşılaştırılır -->
+            @{ var ogr = Model.AktifOgrenci; }
             <div class="card shadow-sm border-0 rounded-3 mb-4">
-                <div class="card-header bg-light py-3">
-                    <h6 class="mb-0 fw-bold">Öğrenci Kütük Bilgileri</h6>
+                <div class="card-header bg-light py-3 d-flex justify-content-between align-items-center">
+                    <h6 class="mb-0 fw-bold">Hesap Bilgilerim</h6>
+                    @if (Model.HesapDuzenlenebilirMi)
+                    {
+                        <button class="btn btn-sm btn-outline-primary" type="button" data-bs-toggle="collapse" data-bs-target="#hesapFormu">Düzelt</button>
+                    }
                 </div>
                 <div class="card-body">
-                    <ul class="list-unstyled mb-0">
-                        <li class="mb-2"><strong>T.C. Kimlik:</strong> @Model.AktifOgrenci?.TcKimlikNo</li>
-                        <li class="mb-2"><strong>Bölüm:</strong> @Model.AktifOgrenci?.Bolum</li>
-                        <li class="mb-2"><strong>E-Posta:</strong> @Model.AktifOgrenci?.Eposta</li>
-                        <li class="mb-2"><strong>Telefon:</strong> @Model.AktifOgrenci?.Telefon</li>
-                        <li><strong>Önceki Staj Gün Sayısı:</strong> @Model.AktifOgrenci?.TamamlananStajGunu Gün</li>
+                    <ul class="list-unstyled small mb-0">
+                        <li class="mb-1"><strong>T.C. / yabancı kimlik:</strong> @ogr?.TcKimlikNo (@ogr?.Uyruk)</li>
+                        <li class="mb-1"><strong>Doğum tarihi:</strong> @ogr?.DogumTarihi.ToString("dd.MM.yyyy")</li>
+                        <li class="mb-1"><strong>Bölüm:</strong> @ogr?.Bolum</li>
+                        <li class="mb-1"><strong>E-Posta:</strong> @ogr?.Eposta</li>
+                        <li class="mb-1"><strong>Telefon:</strong> @ogr?.Telefon</li>
+                        <li class="mb-1"><strong>Adres:</strong> @ogr?.Adres</li>
+                        <li class="mb-1"><strong>Sağlık yardım statüsü:</strong> @ogr?.SaglikYardimStatusu</li>
+                        <li><strong>Önceki Staj Gün Sayısı:</strong> @ogr?.TamamlananStajGunu Gün</li>
                     </ul>
+                    @if (!Model.HesapDuzenlenebilirMi)
+                    {
+                        <div class="small text-muted mt-2">Belgeniz 'Tamamlandı' olduğu için hesap bilgileriniz değiştirilemez.</div>
+                    }
                 </div>
+                @if (Model.HesapDuzenlenebilirMi)
+                {
+                    <div class="collapse @(Model.HesapFormuAcik ? "show" : "")" id="hesapFormu">
+                        <div class="card-body border-top">
+                            @if (Model.HesapHatalari.Count > 0)
+                            {
+                                <div class="alert alert-danger small py-2">
+                                    <ul class="mb-0">
+                                        @foreach (var hata in Model.HesapHatalari) { <li>@hata</li> }
+                                    </ul>
+                                </div>
+                            }
+                            <form method="post" asp-page-handler="HesapBilgileri">
+                                <partial name="_HesapBilgileriAlanlari" for="Hesap" />
+                                <button type="submit" class="btn btn-primary btn-sm w-100 mt-3">Bilgilerimi Kaydet</button>
+                            </form>
+                        </div>
+                    </div>
+                }
             </div>
 
             <div class="card shadow-sm border-0 rounded-3 mb-4">
                 <div class="card-header bg-dark text-white py-3 d-flex justify-content-between align-items-center">
-                    <h6 class="mb-0 fw-bold">3. Doğrulama Raporu</h6>
+                    <h6 class="mb-0 fw-bold">4. Doğrulama Raporu</h6>
                     @if (belge != null)
                     {
                         <span class="badge @belge.Durum.RozetSinifi()">@belge.Durum.Metin()</span>
@@ -139,6 +226,17 @@
                 {
                     <!-- Admin elle inceleyip Hatalı / Eksik yaptıysa notu öğrenciye gösterilir -->
                     <div class="alert alert-danger m-3 mb-0 small" style="white-space: pre-line"><strong>Yönetici notu:</strong> @belge.AdminNotu</div>
+                }
+
+                @if (belge != null && belge.AdminDuzeltmeleri.Count > 0)
+                {
+                    <!-- Yöneticinin belge alanlarında yaptığı düzeltmeler -->
+                    <div class="alert alert-info m-3 mb-0 small">
+                        <strong>Yönetici düzeltmeleri:</strong>
+                        <ul class="mb-0">
+                            @foreach (var d in belge.AdminDuzeltmeleri) { <li>@d</li> }
+                        </ul>
+                    </div>
                 }
 
                 @if (Model.DenetimSonuclari != null)
@@ -220,7 +318,7 @@
                 bool tamamlandi = belge.Durum == BelgeStatusu.Tamamlandi;
                 <div class="card shadow-sm border-0 rounded-3">
                     <div class="card-header @(tamamlandi ? "bg-success" : "bg-secondary") text-white py-3">
-                        <h6 class="mb-0 fw-bold">4. Google Form</h6>
+                        <h6 class="mb-0 fw-bold">5. Google Form</h6>
                     </div>
                     <div class="card-body">
                         @if (belge.GoogleFormDurumu == GoogleFormDurumu.Gonderildi)

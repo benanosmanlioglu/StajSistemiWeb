@@ -1,0 +1,81 @@
+@model StajSistemi.Servisler.HesapBilgileri
+@*
+    "Hesap Oluştur" formu (Index) ve öğrencinin hesap bilgilerini düzelttiği form (OgrenciPanel) aynı alanları kullanır.
+    <partial for="..."> ile çağrılır; alan adları çağıran modelin önekini alır (ör. Kayit.Ad).
+*@
+@{
+    var saglikSecenekleri = new[]
+    {
+        (1, "1 - Genel sağlık sigortası kapsamındayım"),
+        (2, "2 - Anne-baba üzerinden sağlık yardımı almaktayım"),
+        (3, "3 - SGK'ya tabi çalıştığımdan kendi sağlık yardımım var"),
+        (4, "4 - Bağ-Kur'a tabi çalıştığımdan kendi sağlık yardımım var"),
+        (5, "5 - Emekli Sandığı'na tabi çalıştığımdan kendi sağlık yardımım var"),
+        (6, "6 - Herhangi bir sosyal güvencem yok")
+    };
+}
+
+<div class="row g-2">
+    <div class="col-md-6">
+        <label asp-for="Ad" class="form-label small fw-semibold mb-1">Ad</label>
+        <input asp-for="Ad" class="form-control form-control-sm" required />
+    </div>
+    <div class="col-md-6">
+        <label asp-for="Soyad" class="form-label small fw-semibold mb-1">Soyad</label>
+        <input asp-for="Soyad" class="form-control form-control-sm" required />
+    </div>
+    <div class="col-md-4">
+        <label asp-for="Uyruk" class="form-label small fw-semibold mb-1">Uyruk</label>
+        <select asp-for="Uyruk" class="form-select form-select-sm">
+            <option value="TC">T.C.</option>
+            <option value="Yabancı">Yabancı</option>
+        </select>
+    </div>
+    <div class="col-md-8">
+        <label asp-for="TcKimlikNo" class="form-label small fw-semibold mb-1">T.C. / yabancı kimlik no</label>
+        <input asp-for="TcKimlikNo" class="form-control form-control-sm" maxlength="11" inputmode="numeric" required />
+    </div>
+    <div class="col-md-6">
+        <label asp-for="OgrenciNo" class="form-label small fw-semibold mb-1">Öğrenci no</label>
+        <input asp-for="OgrenciNo" class="form-control form-control-sm" inputmode="numeric" required />
+    </div>
+    <div class="col-md-6">
+        <label asp-for="DogumTarihi" class="form-label small fw-semibold mb-1">Doğum tarihi</label>
+        <input asp-for="DogumTarihi" type="date" class="form-control form-control-sm" required />
+    </div>
+    <div class="col-12">
+        <label asp-for="Bolum" class="form-label small fw-semibold mb-1">Bölüm</label>
+        <input asp-for="Bolum" class="form-control form-control-sm" list="bolumListesi" required />
+        <datalist id="bolumListesi">
+            <option value="Yazılım Mühendisliği"></option>
+            <option value="Bilgisayar Mühendisliği"></option>
+        </datalist>
+    </div>
+    <div class="col-md-6">
+        <label asp-for="Eposta" class="form-label small fw-semibold mb-1">E-posta</label>
+        <input asp-for="Eposta" type="email" class="form-control form-control-sm" required />
+    </div>
+    <div class="col-md-6">
+        <label asp-for="Telefon" class="form-label small fw-semibold mb-1">Telefon</label>
+        <input asp-for="Telefon" class="form-control form-control-sm" placeholder="+90 532 123 45 67" required />
+    </div>
+    <div class="col-12">
+        <label asp-for="Adres" class="form-label small fw-semibold mb-1">İkametgâh adresi</label>
+        <input asp-for="Adres" class="form-control form-control-sm" placeholder="Kozluk Mah., Hürriyet Cad., No:15, D:4, İzmit/Kocaeli" required />
+        <div class="form-text">Mahalle, Cadde/Sokak/Bulvar, No, Daire ve İlçe/İl bilgileri bulunmalıdır.</div>
+    </div>
+    <div class="col-md-8">
+        <label asp-for="SaglikYardimStatusu" class="form-label small fw-semibold mb-1">Sağlık yardım statüsü (Ek-16)</label>
+        <select asp-for="SaglikYardimStatusu" class="form-select form-select-sm" required>
+            <option value="">Seçin</option>
+            @foreach (var (no, metin) in saglikSecenekleri)
+            {
+                <option value="@no">@metin</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-4">
+        <label asp-for="OncekiStajGunu" class="form-label small fw-semibold mb-1">Önceki staj günü</label>
+        <input asp-for="OncekiStajGunu" type="number" min="0" class="form-control form-control-sm" required />
+    </div>
+</div>

@@ -1,43 +1,101 @@
 ﻿@page
 @model IndexModel
 @{
-    ViewData["Title"] = "Giriş - Staj Evrak Portalı";
+    ViewData["Title"] = "Giriş ve Hesap Oluşturma - Staj Evrak Portalı";
+    bool kayitSekmesi = Model.AktifSekme == "kayit";
 }
 
 <div class="container py-5">
     <div class="row justify-content-center">
-        <div class="col-md-6 col-lg-5">
+        <div class="col-md-10 col-lg-7">
             <div class="text-center mb-4">
                 <h3 class="fw-bold text-primary">T.C. Kocaeli Üniversitesi</h3>
                 <h6 class="text-secondary">Yazılım Mühendisliği Staj Evrak Yönetim Sistemi</h6>
             </div>
 
+            <ul class="nav nav-pills nav-fill mb-3" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link fw-bold @(kayitSekmesi ? "" : "active")" id="giris-tab" data-bs-toggle="pill"
+                            data-bs-target="#giris" type="button" role="tab">Giriş</button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link fw-bold @(kayitSekmesi ? "active" : "")" id="kayit-tab" data-bs-toggle="pill"
+                            data-bs-target="#kayit" type="button" role="tab">Hesap Oluştur</button>
+                </li>
+            </ul>
+
             <div class="card shadow-sm border-0 rounded-4">
-                <div class="card-body p-4">
-                    @if (!string.IsNullOrEmpty(Model.GirisHataMesaji))
-                    {
-                        <div class="alert alert-danger shadow-sm py-2 px-3 small mb-3" role="alert">
-                            @Model.GirisHataMesaji
-                        </div>
-                    }
+                <div class="card-body p-4 tab-content">
 
-                    <form method="post" asp-page-handler="Giris">
-                        <div class="mb-3">
-                            <label class="form-label fw-semibold">Öğrenci No / E-Posta / Admin</label>
-                            <input type="text" name="GirisKimlik" value="@Model.GirisKimlik" class="form-control" placeholder="Öğrenci no veya e-posta (Örn: 220101001)" required />
+                    <!-- 1. GİRİŞ -->
+                    <div class="tab-pane fade @(kayitSekmesi ? "" : "show active")" id="giris" role="tabpanel">
+                        @if (!string.IsNullOrEmpty(Model.KayitBasariMesaji))
+                        {
+                            <div class="alert alert-success shadow-sm py-2 px-3 small mb-3" role="alert">
+                                @Model.KayitBasariMesaji
+                            </div>
+                        }
+                        @if (!string.IsNullOrEmpty(Model.GirisHataMesaji))
+                        {
+                            <div class="alert alert-danger shadow-sm py-2 px-3 small mb-3" role="alert">
+                                @Model.GirisHataMesaji
+                            </div>
+                        }
+
+                        <form method="post" asp-page-handler="Giris">
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold">Öğrenci No / E-Posta / Admin</label>
+                                <input type="text" name="GirisKimlik" value="@Model.GirisKimlik" class="form-control" placeholder="Öğrenci no veya e-posta (Örn: 220101001)" required />
+                            </div>
+
+                            <div class="mb-4">
+                                <label class="form-label fw-semibold">Şifre</label>
+                                <input type="password" name="Sifre" class="form-control" placeholder="••••••••" required />
+                            </div>
+
+                            <div class="d-grid mb-3">
+                                <button type="submit" class="btn btn-primary btn-lg fw-bold">Sisteme Giriş Yap</button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <!-- 2. HESAP OLUŞTUR: öğrenci kendi bilgilerini ve şifresini girer -->
+                    <div class="tab-pane fade @(kayitSekmesi ? "show active" : "")" id="kayit" role="tabpanel">
+                        @if (Model.KayitHatalari.Count > 0)
+                        {
+                            <div class="alert alert-danger shadow-sm py-2 px-3 small mb-3" role="alert">
+                                <div class="fw-semibold mb-1">Hesap oluşturulamadı:</div>
+                                <ul class="mb-0">
+                                    @foreach (var hata in Model.KayitHatalari) { <li>@hata</li> }
+                                </ul>
+                            </div>
+                        }
+                        <div class="small text-muted mb-3">
+                            Bu bilgiler Ek-16 belgenizden okunan bilgilerle karşılaştırılır; belgenizdekiyle aynı yazın.
                         </div>
 
-                        <div class="mb-4">
-                            <label class="form-label fw-semibold">Şifre</label>
-                            <input type="password" name="Sifre" class="form-control" placeholder="••••••••" required />
-                        </div>
+                        <form method="post" asp-page-handler="KayitOl">
+                            <partial name="_HesapBilgileriAlanlari" for="Kayit" />
 
-                        <div class="d-grid mb-3">
-                            <button type="submit" class="btn btn-primary btn-lg fw-bold">Sisteme Giriş Yap</button>
-                        </div>
-                    </form>
+                            <div class="row g-2 mt-1">
+                                <div class="col-md-6">
+                                    <label for="KayitSifre" class="form-label small fw-semibold mb-1">Şifre</label>
+                                    <input type="password" id="KayitSifre" name="KayitSifre" class="form-control form-control-sm" minlength="8" required />
+                                    <div class="form-text">En az 8 karakter, en az bir harf ve bir rakam.</div>
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="KayitSifreTekrar" class="form-label small fw-semibold mb-1">Şifre (tekrar)</label>
+                                    <input type="password" id="KayitSifreTekrar" name="KayitSifreTekrar" class="form-control form-control-sm" minlength="8" required />
+                                </div>
+                            </div>
+
+                            <div class="d-grid mt-3">
+                                <button type="submit" class="btn btn-success fw-bold">Hesap Oluştur</button>
+                            </div>
+                        </form>
+                    </div>
                 </div>
             </div>
         </div>
     </div>
-</div> 
+</div>

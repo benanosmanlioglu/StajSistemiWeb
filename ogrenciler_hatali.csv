@@ -1,11 +1,11 @@
-id;eposta;parolaozeti;tckimlikno;ogrencino;ad;soyad;dogumtarihi;uyruk;bolum;ikametgahadresi;ek16teslimyili;telefon;tamamlananstajgunu;saglikyardimistatusu
-101;gecerli.bir@kocaeli.edu.tr;hash101;12345678950;230101001;Ali;Koç;2003-04-12;TC;Yazılım Mühendisliği;Kozluk Mah., Hürriyet Cad., No:20, D:1, İzmit/Kocaeli;2025-2026;+90 555 100 00 01;0;1
-102;gecerli.iki@kocaeli.edu.tr;hash102;99123456780;230101002;John;Smith;2002-08-30;Yabancı;Yazılım Mühendisliği;Hacıhalil Mah., İstasyon Cad., No:10, D:2, Gebze/Kocaeli;2025-2026;+90 555 100 00 02;20;6
-103;gecerli.uc@kocaeli.edu.tr;hash103;23456789012;230101003;Elif;Şahin;2003-11-01;T.C.;Bilgisayar Mühendisliği;Kordonboyu Mah., Ankara Cad., No:30, D:6, Kartal/İstanbul;2025-2026;+90 555 100 00 03;0;1
-104;sifir.tc@kocaeli.edu.tr;hash104;01234567890;230101004;Can;Arslan;2003-01-20;TC;Yazılım Mühendisliği;Yenişehir Mah., Şehit Sok., No:5, D:3, İzmit/Kocaeli;2025-2026;+90 555 100 00 04;0;1
-105;kisa.tc@kocaeli.edu.tr;hash105;123;230101005;Deniz;Aydın;2003-02-14;TC;Yazılım Mühendisliği;Ömerağa Mah., Alemdar Cad., No:7, D:8, İzmit/Kocaeli;2025-2026;+90 555 100 00 05;0;1
-106;eksik.sutun@kocaeli.edu.tr;hash106;34567890123;230101006;Ece;Yurt;2003-03-03;TC;Yazılım Mühendisliği;Cedit Mah., Fatih Sok., No:9, D:2, İzmit/Kocaeli;2025-2026;+90 555 100 00 06;0
-107;gecersiz.tarih@kocaeli.edu.tr;hash107;45678901234;230101007;Mert;Kaya;2003-02-30;TC;Yazılım Mühendisliği;Tepecik Mah., Lale Sok., No:11, D:4, İzmit/Kocaeli;2025-2026;+90 555 100 00 07;0;1
-108;alman@kocaeli.edu.tr;hash108;56789012345;230101008;Hans;Müller;2002-06-06;Alman;Yazılım Mühendisliği;Karabaş Mah., Gül Sok., No:13, D:10, İzmit/Kocaeli;2025-2026;+90 555 100 00 08;0;1
-109;tekrar.no@kocaeli.edu.tr;hash109;67890123456;230101001;Ayşe;Tekin;2003-07-07;TC;Yazılım Mühendisliği;Topçular Mah., Menekşe Sok., No:17, D:6, İzmit/Kocaeli;2025-2026;+90 555 100 00 09;0;1
-111;statu.yedi@kocaeli.edu.tr;hash111;23456789014;230101011;Can;Ateş;2003-03-03;TC;Yazılım Mühendisliği;Kozluk Mah., Hürriyet Cad., No:9, D:2, İzmit/Kocaeli;2025-2026;+90 555 100 00 11;0;7
+eposta;parolaozeti;tckimlikno;ogrencino;ad;soyad;dogumtarihi;uyruk;bolum;ikametgahadresi;ek16teslimyili;telefon;tamamlananstajgunu;saglikyardimistatusu
+gecerli.bir@kocaeli.edu.tr;hash101;12345678950;230101001;Ali;Koç;2003-04-12;TC;Yazılım Mühendisliği;Kozluk Mah., Hürriyet Cad., No:20, D:1, İzmit/Kocaeli;2025-2026;+90 555 100 00 01;0;1
+gecerli.iki@kocaeli.edu.tr;hash102;99123456780;230101002;John;Smith;2002-08-30;Yabancı;Yazılım Mühendisliği;Hacıhalil Mah., İstasyon Cad., No:10, D:2, Gebze/Kocaeli;2025-2026;+90 555 100 00 02;20;6
+gecerli.uc@kocaeli.edu.tr;hash103;23456789012;230101003;Elif;Şahin;2003-11-01;T.C.;Bilgisayar Mühendisliği;Kordonboyu Mah., Ankara Cad., No:30, D:6, Kartal/İstanbul;2025-2026;+90 555 100 00 03;0;1
+sifir.tc@kocaeli.edu.tr;hash104;01234567890;230101004;Can;Arslan;2003-01-20;TC;Yazılım Mühendisliği;Yenişehir Mah., Şehit Sok., No:5, D:3, İzmit/Kocaeli;2025-2026;+90 555 100 00 04;0;1
+kisa.tc@kocaeli.edu.tr;hash105;123;230101005;Deniz;Aydın;2003-02-14;TC;Yazılım Mühendisliği;Ömerağa Mah., Alemdar Cad., No:7, D:8, İzmit/Kocaeli;2025-2026;+90 555 100 00 05;0;1
+eksik.sutun@kocaeli.edu.tr;hash106;34567890123;230101006;Ece;Yurt;2003-03-03;TC;Yazılım Mühendisliği;Cedit Mah., Fatih Sok., No:9, D:2, İzmit/Kocaeli;2025-2026;+90 555 100 00 06;0
+gecersiz.tarih@kocaeli.edu.tr;hash107;45678901234;230101007;Mert;Kaya;2003-02-30;TC;Yazılım Mühendisliği;Tepecik Mah., Lale Sok., No:11, D:4, İzmit/Kocaeli;2025-2026;+90 555 100 00 07;0;1
+alman@kocaeli.edu.tr;hash108;56789012345;230101008;Hans;Müller;2002-06-06;Alman;Yazılım Mühendisliği;Karabaş Mah., Gül Sok., No:13, D:10, İzmit/Kocaeli;2025-2026;+90 555 100 00 08;0;1
+tekrar.no@kocaeli.edu.tr;hash109;67890123456;230101001;Ayşe;Tekin;2003-07-07;TC;Yazılım Mühendisliği;Topçular Mah., Menekşe Sok., No:17, D:6, İzmit/Kocaeli;2025-2026;+90 555 100 00 09;0;1
+statu.yedi@kocaeli.edu.tr;hash111;23456789014;230101011;Can;Ateş;2003-03-03;TC;Yazılım Mühendisliği;Kozluk Mah., Hürriyet Cad., No:9, D:2, İzmit/Kocaeli;2025-2026;+90 555 100 00 11;0;7

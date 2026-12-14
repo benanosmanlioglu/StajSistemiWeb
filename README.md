@@ -51,14 +51,45 @@ dotnet run --project StajSistemiWeb.csproj --launch-profile http
 Ardından tarayıcıda http://localhost:5037 adresini açın. SQLite veritabanı (`stajsistemi.db`) ilk
 çalıştırmada migration'larla otomatik oluşturulur.
 
-### 3. Öğrenci veri setini yükleme
+### 3. Öğrenci hesapları
+
+Öğrenciler hesaplarını giriş sayfasındaki **Hesap Oluştur** sekmesinden kendileri açar ve şifrelerini
+kendileri belirler. Girilen bilgiler Ek-16 kurallarıyla aynı kurallardan geçer:
+
+- T.C. kimlik no resmi algoritmaya uymalı; yabancı uyruklu öğrencinin numarası 11 hanelidir ve 99 ile başlar.
+- Telefon `+90 532 123 45 67` biçiminde olmalı, e-posta geçerli olmalı.
+- Adreste Mahalle, Cadde/Sokak/Bulvar, No, Daire ve İlçe/İl bulunmalı.
+- E-posta, öğrenci no ve kimlik no başka bir hesapta kayıtlı olmamalı.
+- Şifre en az 8 karakter olmalı, en az bir harf ve bir rakam içermeli. Şifre özetlenerek (hash) saklanır.
+
+Giriş öğrenci numarası ya da e-posta adresiyle yapılır. 5 hatalı denemede hesap kilitlenir, her deneme
+`GirisLoglari` tablosuna yazılır. Öğrenci, belgesi Tamamlandı olmadığı sürece hesap bilgilerini panelden
+aynı kurallarla düzeltebilir.
+
+### 4. Öğrenci veri setini yükleme
+
+Veri seti hesap oluşturmaz; yalnızca admin arayüzünde belgelerden okunan bilgilerle karşılaştırma için kullanılır
+ve ayrı bir tabloda (`VeriSetiKayitlari`) tutulur.
 
 1. Yönetici e-postası ve user-secrets'a girdiğiniz parola ile giriş yapın.
 2. Admin panelinde **Veri Seti Yükle (CSV)** düğmesine tıklayın.
 3. Öğrenci listesini seçip yükleyin (örnek: `ogrenciler.csv`). Sütunlar `;` ile ayrılır, ilk satır
-   başlıktır: `id;eposta;parolaozeti;tckimlikno;ogrencino;ad;soyad;...`. Son sütun
+   başlıktır: `eposta;tckimlikno;ogrencino;ad;soyad;dogumtarihi;uyruk;bolum;...`. Son sütun
    (`saglikyardimistatusu`) Ek-16'daki sağlık yardım statüsüdür ve 1-6 arası bir rakam olmalıdır.
-   Hatalı satırlar atlanır ve sayfada listelenir; örnek: `ogrenciler_hatali.csv`.
-4. Öğrenciler öğrenci numarası ya da e-posta adresi ve CSV'deki parolalarıyla giriş yapar.
+   Veri setinde şifre sütunu yoktur; dosyada `parolaozeti` ya da `id` sütunu varsa okunmaz.
+4. Aynı öğrenci no ile yeniden yüklenen satır kaydı günceller, yeni öğrenci no eklenir. Hatalı satırlar
+   atlanır ve sayfada listelenir; örnek: `ogrenciler_hatali.csv`.
+
+## Karşılaştırmalar
+
+| Nerede | Belgeden okunanlar neyle karşılaştırılır | Sonucu |
+|---|---|---|
+| Öğrenci tarafı (kurallar) | Öğrencinin hesap bilgileri (4.3) ve Ek-16 yüklerken girdiği staj bilgileri: tarih aralığı, haftalık günler, firma adı, öğretim yılı, yurt dışı stajı ve ücret (E/H), mühendis sayısı | Belgenin durumunu belirler (Tamamlandı / Hatalı / İnceleniyor) |
+| Admin tarafı | Admin'in yüklediği veri setindeki kayıt (öğrenci no, yoksa kimlik no ile eşleşen) | Listede "Uyuşuyor / N fark / Veri setinde bulunamadı", belge detayında alan alan tablo; belgenin durumunu değiştirmez |
+
+Belge görüntüden (OCR) okunduysa 1-2 karakterlik fark hata sayılmaz, "elle kontrol gerekli" olarak gösterilir.
+
+Tamamlandı belgeyi öğrenci değiştiremez ve silemez. Admin belge detayında alanları düzeltebilir (düzeltmeler
+öğrencinin panelinde görünür, kurallar yeniden çalışır, belge Tamamlandı kalır), kilidini açabilir ya da belgeyi silebilir.
 
 Örnek Ek-16 belgeleri ve resmi Ek-17 şablonu `Ornekler/` klasöründedir.

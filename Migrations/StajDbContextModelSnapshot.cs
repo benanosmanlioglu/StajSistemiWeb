@@ -66,12 +66,33 @@ namespace StajSistemiWeb.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.PrimitiveCollection<string>("AdminDuzeltmeleri")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("AdminNotu")
                         .IsRequired()
                         .HasColumnType("TEXT");
 
                     b.Property<DateTime>("BaslangicTarihi")
                         .HasColumnType("TEXT");
+
+                    b.Property<string>("BeyanFirmaAdi")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("BeyanMuhendisSayisi")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("BeyanOgretimYili")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool?>("BeyanUcretAliyorMu")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool?>("BeyanYurtdisiStajiMi")
+                        .HasColumnType("INTEGER");
 
                     b.Property<DateTime>("BitisTarihi")
                         .HasColumnType("TEXT");
@@ -342,9 +363,11 @@ namespace StajSistemiWeb.Migrations
                     b.UseTphMappingStrategy();
                 });
 
-            modelBuilder.Entity("StajSistemi.Modeller.Ogrenci", b =>
+            modelBuilder.Entity("StajSistemi.Modeller.VeriSetiKaydi", b =>
                 {
-                    b.HasBaseType("StajSistemi.Modeller.Kullanici");
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("Ad")
                         .IsRequired()
@@ -363,6 +386,68 @@ namespace StajSistemiWeb.Migrations
 
                     b.Property<string>("Ek16TeslimYili")
                         .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Eposta")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("OgrenciNo")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("SaglikYardimStatusu")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Soyad")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("TamamlananStajGunu")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("TcKimlikNo")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Telefon")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Uyruk")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("YuklenmeZamani")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OgrenciNo")
+                        .IsUnique();
+
+                    b.HasIndex("TcKimlikNo");
+
+                    b.ToTable("VeriSetiKayitlari", (string)null);
+                });
+
+            modelBuilder.Entity("StajSistemi.Modeller.Ogrenci", b =>
+                {
+                    b.HasBaseType("StajSistemi.Modeller.Kullanici");
+
+                    b.Property<string>("Ad")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Adres")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Bolum")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("DogumTarihi")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("OgrenciNo")
@@ -394,7 +479,8 @@ namespace StajSistemiWeb.Migrations
                     b.HasIndex("OgrenciNo")
                         .IsUnique();
 
-                    b.HasIndex("TcKimlikNo");
+                    b.HasIndex("TcKimlikNo")
+                        .IsUnique();
 
                     b.HasDiscriminator().HasValue("Ogrenci");
                 });

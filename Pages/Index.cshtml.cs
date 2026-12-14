@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using StajSistemi.Modeller;
+using StajSistemi.Servisler;
 using StajSistemi.Veri;
 using System;
 
@@ -25,6 +26,23 @@ namespace StajSistemiWeb.Pages
 
 
         public string? GirisHataMesaji { get; set; }
+
+        // Sayfadaki sekme: "giris" ya da "kayit" (Hesap Oluştur)
+        public string AktifSekme { get; set; } = "giris";
+
+        // ---- Hesap Oluştur formu ----
+        // Öğrenciler hesaplarını kendileri açar; girdikleri bilgiler Ek-16'dan okunanlarla karşılaştırılır (4.3).
+        [BindProperty]
+        public HesapBilgileri Kayit { get; set; } = new();
+
+        [BindProperty]
+        public string? KayitSifre { get; set; }
+
+        [BindProperty]
+        public string? KayitSifreTekrar { get; set; }
+
+        public List<string> KayitHatalari { get; set; } = new();
+        public string? KayitBasariMesaji { get; set; }
 
         public IActionResult OnGet()
         {
@@ -108,6 +126,35 @@ namespace StajSistemiWeb.Pages
             HttpContext.Session.SetString("OgrenciTc", ogrenci.TcKimlikNo);
             HttpContext.Session.SetString("KullaniciAdi", $"{ogrenci.Ad} {ogrenci.Soyad}");
             return RedirectToPage("/OgrenciPanel");
+        }
+
+        // Hesap Oluştur: bilgiler Ek-16 kurallarıyla aynı biçim kurallarından geçer, e-posta / öğrenci no / kimlik no
+        // başka hesapta olmamalı. Şifre özetlenerek saklanır. Veri setine bakılmaz: veri seti admin karşılaştırması içindir.
+        public async Task<IActionResult> OnPostKayitOlAsync()
+        {
+            AktifSekme = "kayit";
+            Kayit.Temizle();
+
+            KayitHatalari = HesapKayitDenetimi.BilgileriDenetle(Kayit);
+            KayitHatalari.AddRange(HesapKayitDenetimi.SifreyiDenetle(KayitSifre, KayitSifreTekrar));
+            if (KayitHatalari.Count == 0)
+                KayitHatalari.AddRange(await HesapKayitDenetimi.TekrarlariDenetleAsync(_db, Kayit));
+
+            if (KayitHatalari.Count > 0)
+                return Page();
+
+            var ogrenci = Kayit.YeniOgrenci(Kullanici.ParolayiOzetle(KayitSifre!));
+            _db.Ogrenciler.Add(ogrenci);
+            await _db.SaveChangesAsync(); // Id log kaydından önce verilir
+
+            await LogYazAsync(ogrenci.Id, ogrenci.OgrenciNo, true, "Hesap oluşturuldu");
+
+            AktifSekme = "giris";
+            GirisKimlik = ogrenci.OgrenciNo;
+            KayitBasariMesaji = "Hesabınız oluşturuldu. Öğrenci numaranız ya da e-posta adresinizle giriş yapabilirsiniz.";
+            Kayit = new HesapBilgileri();
+            ModelState.Clear(); // form kutuları gönderilen değerleri değil boş formu göstersin
+            return Page();
         }
 
         // Her giriş denemesini GirisLoglari tablosuna IP adresiyle birlikte yazar.

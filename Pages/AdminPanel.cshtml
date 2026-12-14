@@ -63,26 +63,36 @@
                         }
                     </select>
                 </div>
-                <div class="col-md-3">
+                <div class="col-md-2">
+                    <label class="form-label small mb-1">Veri seti</label>
+                    <select name="VeriSetiDurumu" class="form-select form-select-sm">
+                        <option value="">Hepsi</option>
+                        <option value="uyusuyor" selected="@(Model.VeriSetiDurumu == "uyusuyor")">Uyuşuyor</option>
+                        <option value="fark" selected="@(Model.VeriSetiDurumu == "fark")">Fark var</option>
+                        <option value="bulunamadi" selected="@(Model.VeriSetiDurumu == "bulunamadi")">Veri setinde bulunamadı</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
                     <label class="form-label small mb-1">Öğrenci no / ad soyad</label>
                     <input name="Arama" value="@Model.Arama" class="form-control form-control-sm" placeholder="ör. 220101001 veya Ahmet" />
                 </div>
                 <div class="col-md-2">
-                    <label class="form-label small mb-1">Yükleme tarihi (başlangıç)</label>
+                    <label class="form-label small mb-1">Yükleme (başlangıç)</label>
                     <input type="date" name="BaslangicTarihi" value="@Model.BaslangicTarihi?.ToString("yyyy-MM-dd")" class="form-control form-control-sm" />
                 </div>
                 <div class="col-md-2">
-                    <label class="form-label small mb-1">Yükleme tarihi (bitiş)</label>
+                    <label class="form-label small mb-1">Yükleme (bitiş)</label>
                     <input type="date" name="BitisTarihi" value="@Model.BitisTarihi?.ToString("yyyy-MM-dd")" class="form-control form-control-sm" />
                 </div>
-                <div class="col-md-3 d-flex gap-2">
+                <div class="col-md-2 d-flex gap-2">
                     <button type="submit" class="btn btn-sm btn-dark">Filtrele</button>
                     <a asp-page="/AdminPanel" asp-route-sekme="basvurular" class="btn btn-sm btn-outline-secondary">Temizle</a>
                 </div>
             </form>
 
             <div class="px-3 py-2 small text-muted">
-                @Model.Basvurular.Count başvuru listeleniyor. Toplam öğrenci: @Model.ToplamOgrenci, belge yüklememiş: @Model.BelgesizOgrenci.
+                @Model.Basvurular.Count başvuru listeleniyor. Öğrenci hesabı: @Model.ToplamOgrenci, belge yüklememiş: @Model.BelgesizOgrenci,
+                veri setindeki kayıt: @Model.VeriSetiKayitSayisi.
             </div>
 
             <div class="table-responsive">
@@ -96,13 +106,14 @@
                             <th>Okuma</th>
                             <th>Statü</th>
                             <th>Elle Kontrol</th>
+                            <th>Veri Seti</th>
                             <th class="text-end pe-3"></th>
                         </tr>
                     </thead>
                     <tbody>
                         @if (Model.Basvurular.Count == 0)
                         {
-                            <tr><td colspan="8" class="text-center text-muted py-4">Filtreye uyan başvuru yok.</td></tr>
+                            <tr><td colspan="9" class="text-center text-muted py-4">Filtreye uyan başvuru yok.</td></tr>
                         }
                         @foreach (var satir in Model.Basvurular)
                         {
@@ -124,6 +135,7 @@
                                         <span class="text-muted">-</span>
                                     }
                                 </td>
+                                <td><span class="badge @satir.VeriSeti?.RozetSinifi" title="@satir.VeriSeti?.Eslesme">@satir.VeriSeti?.Ozet</span></td>
                                 <td class="text-end pe-3">
                                     <a asp-page="/BelgeDetay" asp-route-id="@belge.Id" class="btn btn-sm btn-outline-primary">Detay / İncele</a>
                                 </td>
@@ -135,7 +147,7 @@
         }
         else if (Model.Sekme == "tamamlandi")
         {
-            <!-- Tamamlandı belgeler kilitlidir: yalnızca admin kilidini açıp güncelletebilir ya da silebilir -->
+            <!-- Tamamlandı belgeler kilitlidir: öğrenci değiştiremez; admin belge detayında alanları düzeltebilir, kilidi açabilir ya da silebilir -->
             <form method="post" asp-page-handler="Ek17" id="ek17Formu">
                 <div class="row g-2 align-items-end p-3 border-bottom bg-light">
                     <div class="col-md-2">
@@ -173,13 +185,14 @@
                             <th>Staj Tarihleri</th>
                             <th>Gün</th>
                             <th>İşletme</th>
+                            <th>Veri Seti</th>
                             <th class="text-end pe-3">Yönetici Aksiyonları</th>
                         </tr>
                     </thead>
                     <tbody>
                         @if (Model.Tamamlananlar.Count == 0)
                         {
-                            <tr><td colspan="8" class="text-center text-muted py-4">Tamamlanan belge yok.</td></tr>
+                            <tr><td colspan="9" class="text-center text-muted py-4">Tamamlanan belge yok.</td></tr>
                         }
                         @foreach (var satir in Model.Tamamlananlar)
                         {
@@ -195,6 +208,7 @@
                                 <td class="small">@belge.BaslangicTarihi.ToString("dd.MM.yyyy") - @belge.BitisTarihi.ToString("dd.MM.yyyy")</td>
                                 <td>@belge.ToplamIsGunu</td>
                                 <td class="small">@belge.FirmaAdi</td>
+                                <td><span class="badge @satir.VeriSeti?.RozetSinifi" title="@satir.VeriSeti?.Eslesme">@satir.VeriSeti?.Ozet</span></td>
                                 <td class="text-end pe-3">
                                     <div class="d-inline-flex gap-2">
                                         <a asp-page="/BelgeDetay" asp-route-id="@belge.Id" class="btn btn-sm btn-outline-primary">Detay</a>

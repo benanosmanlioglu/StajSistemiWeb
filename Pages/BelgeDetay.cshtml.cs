@@ -1,17 +1,19 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.EntityFrameworkCore;
+using StajSistemi.Dogrulama;
 using StajSistemi.Modeller;
 using StajSistemi.Servisler;
 using StajSistemi.Veri;
 
 namespace StajSistemiWeb.Pages
 {
-    // Belgeden okunan bir alan: görünen ad, değer ve okunamadı mı
-    public record OkunanAlan(string Ad, string Deger, bool Okunamadi);
+    // Belgeden okunan bir alan: anahtar, görünen ad, değer ve okunamadı mı
+    public record OkunanAlan(string Anahtar, string Ad, string Deger, bool Okunamadi);
 
     // Admin'in belge detay sayfası: okunan alanlar, kural raporu, "elle kontrol gerekli" alanlar,
-    // yüklenen dosya ve elle inceleme (İnceleniyor → Onaylandı → Tamamlandı, ya da not ile Hatalı / Eksik)
+    // yüklenen dosya ve elle inceleme (İnceleniyor → Onaylandı → Tamamlandı, ya da not ile Hatalı / Eksik).
+    // Ayrıca belgeden okunanların veri setiyle karşılaştırması ve admin'in alan düzeltmesi (Tamamlandı belgede de).
     public class BelgeDetayModel : YetkiliSayfaModel
     {
         protected override string GerekenRol => Roller.Admin;
@@ -21,12 +23,14 @@ namespace StajSistemiWeb.Pages
         private readonly StajDbContext _db;
         private readonly BelgeDosyaDeposu _depo;
         private readonly GoogleFormAktarimi _googleForm;
+        private readonly TatilTakvimi _tatilTakvimi;
 
-        public BelgeDetayModel(StajDbContext db, BelgeDosyaDeposu depo, GoogleFormAktarimi googleForm)
+        public BelgeDetayModel(StajDbContext db, BelgeDosyaDeposu depo, GoogleFormAktarimi googleForm, TatilTakvimi tatilTakvimi)
         {
             _db = db;
             _depo = depo;
             _googleForm = googleForm;
+            _tatilTakvimi = tatilTakvimi;
         }
 
         public Ek16Belgesi Belge { get; set; } = null!;
@@ -34,6 +38,15 @@ namespace StajSistemiWeb.Pages
         public List<OkunanAlan> Alanlar { get; set; } = new();
         public List<DogrulamaKaydi> KuralRaporu { get; set; } = new();
         public bool DosyaVarMi { get; set; }
+
+        // Belgeden okunanların admin'in yüklediği veri setindeki kayıtla karşılaştırması
+        public VeriSetiKarsilastirmasi VeriSeti { get; set; } = new();
+
+        // Alan düzeltme formu: anahtar → yeni değer
+        [BindProperty]
+        public Dictionary<string, string?> Duzeltme { get; set; } = new();
+
+        public List<string> DuzeltmeHatalari { get; set; } = new();
 
         // PDF ve görüntüler sayfada gösterilir; Word dosyası yalnızca indirilebilir
         public bool TarayicidaAcilirMi => TarayicidaAcilanlar.Contains(Belge.DosyaFormati.ToLowerInvariant());
@@ -60,6 +73,7 @@ namespace StajSistemiWeb.Pages
             DosyaVarMi = _depo.VarMi(belge.DosyaYolu);
             KuralRaporu = await _db.DogrulamaKayitlari.Where(k => k.BelgeId == id).OrderBy(k => k.Id).ToListAsync();
             Alanlar = AlanlariHazirla(belge);
+            VeriSeti = VeriSetiKarsilastirici.Karsilastir(belge, ogrenci, await _db.VeriSetiKayitlari.ToListAsync());
             return true;
         }
 
@@ -169,59 +183,101 @@ namespace StajSistemiWeb.Pages
             return Page();
         }
 
-        // Belgedeki alanlar, Ek16Aktarici'deki anahtar sırasıyla ve aynı görünen adlarla listelenir
-        private static List<OkunanAlan> AlanlariHazirla(Ek16Belgesi b)
+        // Admin belgedeki alanları düzeltir (her durumda, Tamamlandı belgede de). Değişen her alan belgenin
+        // düzeltme listesine yazılır (öğrenci de görür), "okunamadı" listesinden çıkar ve kurallar yeniden çalışır.
+        // Tamamlandı belge Tamamlandı ve kilitli kalır; yeni raporda hata çıkarsa admin uyarılır, gerekirse kilidi açar.
+        // Diğer durumlarda statü kuralların sonucuna göre değişir; belge böylece Tamamlandı olursa Google Form gönderilir.
+        public async Task<IActionResult> OnPostDuzeltAsync(int id)
         {
-            static string Tarih(DateTime? t) => t == null || t == default(DateTime) ? "" : t.Value.ToString("dd.MM.yyyy");
-            static string EH(bool? d) => d == null ? "" : d.Value ? "E" : "H";
-            static string VarYok(bool d) => d ? "Var" : "Yok";
-            static string Birlestir(string a, string c) =>
-                string.Join(" / ", new[] { a, c }.Where(x => !string.IsNullOrWhiteSpace(x)));
+            if (!await YukleAsync(id)) return NotFound();
 
-            var degerler = new Dictionary<string, string>
+            var degisiklikler = new List<string>();
+            var duzeltilenler = new List<string>();
+            foreach (var anahtar in Ek16Aktarici.DuzeltilebilirAlanlar)
             {
-                ["TcKimlikUyruk"] = Birlestir(b.TcKimlikNo, b.Uyruk),
-                ["AdSoyad"] = b.AdSoyad,
-                ["OncekiStajGunu"] = b.OncekiStajGunu?.ToString() ?? "",
-                ["DogumTarihi"] = Tarih(b.DogumTarihi),
-                ["OgretimYili"] = b.OgretimYili,
-                ["OgrenciNo"] = b.OgrenciNo,
-                ["EpostaTelefon"] = Birlestir(b.OgrenciEposta, b.OgrenciTelefonu),
-                ["IkametgahAdresi"] = b.OgrenciAdresi,
-                ["SaglikYardimStatusu"] = b.SaglikYardimStatusu switch { null => "", 0 => "birden fazla işaretli", var s => s.ToString()! },
-                ["FirmaAdi"] = b.FirmaAdi,
-                ["YurtdisiStaji"] = EH(b.YurtdisiStajiMi),
-                ["HizmetAlani"] = b.FirmaHizmetAlani,
-                ["StajBaslamaTarihi"] = Tarih(b.BaslangicTarihi),
-                ["FirmaTelefon"] = b.FirmaTelefonu,
-                ["StajBitisTarihi"] = Tarih(b.BitisTarihi),
-                ["FirmaFaks"] = b.FirmaFaksNo,
-                ["StajGunSayisi"] = b.ToplamIsGunu > 0 ? b.ToplamIsGunu.ToString() : "",
-                ["FirmaEposta"] = b.FirmaEposta,
-                ["HaftaSonuCalisma"] = EH(b.HaftaSonuCalisiliyorMu),
-                ["FirmaWeb"] = b.FirmaWebAdresi,
-                ["CalisanSayisi"] = b.CalisanSayisi?.ToString() ?? "",
-                ["MuhendisSayisi"] = b.IsyerindekiMuhendisSayisi?.ToString() ?? "",
-                ["UcretAliyor"] = EH(b.UcretAliyorMu),
-                ["FirmaAdres"] = b.FirmaAdresi,
-                ["IsverenAdSoyad"] = b.IsverenAdSoyad,
-                ["IsverenUnvan"] = b.IsverenUnvani,
-                ["IsverenEposta"] = b.IsverenEposta,
-                ["IsverenTelefon"] = b.IsverenTelefonu,
-                ["KaseImza"] = VarYok(b.KaseVeImzaVarMi),
-                ["OgrenciOnayi"] = b.OgrenciOnayVarMi ? "Dolu" : "Boş",
-                ["DanismanOnayi"] = b.DanismanOnayVarMi ? "Dolu" : "Boş"
-            };
+                if (!Duzeltme.TryGetValue(anahtar, out string? yeni)) continue;
+                yeni = yeni?.Trim() ?? string.Empty;
 
-            // OkunamayanAlanlar görünen adları tutar (ör. "Doğum tarihi (okunan "..." beklenen biçimde değil)")
-            return degerler
-                .Select(d =>
+                bool okunamadi = Ek16Aktarici.OkunamadiMi(Belge, anahtar);
+                string eski = okunamadi ? string.Empty : Ek16Aktarici.AlanDegeri(Belge, anahtar);
+                if (yeni == eski) continue;
+                if (yeni.Length == 0 && okunamadi) continue; // okunamayan alana değer yazılmadı
+
+                if (!Ek16Aktarici.AlanaYaz(Belge, anahtar, yeni, out string hata))
                 {
-                    string ad = Ek16Aktarici.AlanAdi(d.Key);
-                    bool okunamadi = b.OkunamayanAlanlar.Any(o => o == ad || o.StartsWith(ad + " ("));
-                    return new OkunanAlan(ad, okunamadi ? "" : d.Value, okunamadi);
+                    DuzeltmeHatalari.Add(hata);
+                    continue;
+                }
+
+                string ad = Ek16Aktarici.AlanAdi(anahtar);
+                degisiklikler.Add($"{DateTime.Now:dd.MM.yyyy HH:mm} · {ad}: \"{(okunamadi ? "okunamadı" : eski)}\" → \"{Ek16Aktarici.AlanDegeri(Belge, anahtar)}\"");
+                duzeltilenler.Add(ad);
+                Belge.OkunamayanAlanlar.RemoveAll(o => o == ad || o.StartsWith(ad + " (", StringComparison.Ordinal));
+                if (yeni.Length > 0) Belge.BosAlanlar.Remove(ad);
+            }
+
+            if (DuzeltmeHatalari.Count > 0)
+            {
+                // Hiçbir değişiklik kaydedilmez; takip edilen belge veri tabanından yeniden okunur
+                await _db.Entry(Belge).ReloadAsync();
+                Alanlar = AlanlariHazirla(Belge);
+                BilgiMesaji = "Düzeltme kaydedilmedi; hatalı değerleri düzeltin.";
+                HataMi = true;
+                return Page();
+            }
+
+            if (degisiklikler.Count == 0)
+            {
+                BilgiMesaji = "Değişen alan yok.";
+                return Page();
+            }
+
+            Belge.AdminDuzeltmeleri.AddRange(degisiklikler);
+
+            // Kurallar düzeltilmiş değerlerle yeniden çalışır
+            bool tamamlandiydi = Belge.Durum == BelgeStatusu.Tamamlandi;
+            Ek16Aktarici.OkunamayanAnahtarlariGeriKur(Belge);
+            var sonuc = new DogrulamaMotoru(_tatilTakvimi).BelgeyiDenetle(Belge, Ogrenci);
+            if (tamamlandiydi)
+            {
+                Belge.Durum = BelgeStatusu.Tamamlandi;
+                Belge.KilitliMi = true;
+            }
+
+            await _db.SaveChangesAsync();
+            await OgrenciPanelModel.DenetimKayitlariniYazAsync(_db, Belge, Ogrenci.OgrenciNo, sonuc.Sonuclar);
+
+            ModelState.Clear();
+            await YukleAsync(id);
+            BilgiMesaji = $"{duzeltilenler.Count} alan düzeltildi ({string.Join(", ", duzeltilenler)}); kurallar yeniden çalıştırıldı. ";
+            if (tamamlandiydi)
+            {
+                BilgiMesaji += sonuc.GenelBasarili
+                    ? "Belge 'Tamamlandı' ve kilitli kaldı."
+                    : "Uyarı: düzeltilmiş alanlarla kural ihlali var (kural raporuna bakın). Belge 'Tamamlandı' ve kilitli kaldı; gerekirse kilidi açın.";
+                HataMi = !sonuc.GenelBasarili;
+            }
+            else
+            {
+                BilgiMesaji += $"Belgenin yeni durumu: {Belge.Durum.Metin()}.";
+                if (Belge.Durum == BelgeStatusu.Tamamlandi)
+                {
+                    var form = await _googleForm.GonderAsync(Belge, Ogrenci, HttpContext.RequestAborted);
+                    if (form != null)
+                        BilgiMesaji += form.Basarili ? $" Google Form gönderildi: {form.Mesaj}" : $" Google Form gönderilemedi: {form.Mesaj}";
+                }
+            }
+            return Page();
+        }
+
+        // Belgedeki alanlar, Ek16Aktarici'deki anahtar sırasıyla ve aynı görünen adlarla listelenir
+        private static List<OkunanAlan> AlanlariHazirla(Ek16Belgesi b) =>
+            Ek16Aktarici.DuzeltilebilirAlanlar
+                .Select(anahtar =>
+                {
+                    bool okunamadi = Ek16Aktarici.OkunamadiMi(b, anahtar);
+                    return new OkunanAlan(anahtar, Ek16Aktarici.AlanAdi(anahtar), okunamadi ? "" : Ek16Aktarici.AlanDegeri(b, anahtar), okunamadi);
                 })
                 .ToList();
-        }
     }
 }

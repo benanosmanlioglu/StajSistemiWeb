@@ -1,10 +1,13 @@
 @page "{id:int}"
 @model BelgeDetayModel
 @using StajSistemi.Modeller
+@using StajSistemi.Servisler
 @{
     ViewData["Title"] = "Belge Detayı";
     var belge = Model.Belge;
     var ogr = Model.Ogrenci;
+    var veriSeti = Model.VeriSeti;
+    static string EH(bool? d) => d == null ? "-" : d.Value ? "E" : "H";
 }
 
 <div class="container-fluid py-4 px-4">
@@ -75,7 +78,52 @@
                     {
                         <div class="small mt-3" style="white-space: pre-line"><strong>Son yönetici notu:</strong> @belge.AdminNotu</div>
                     }
+
+                    @if (belge.AdminDuzeltmeleri.Count > 0)
+                    {
+                        <div class="small mt-3">
+                            <strong>Alan düzeltmeleri:</strong>
+                            <ul class="mb-0">@foreach (var d in belge.AdminDuzeltmeleri) { <li>@d</li> }</ul>
+                        </div>
+                    }
                 </div>
+            </div>
+
+            <!-- Belgeden okunanların admin'in yüklediği veri setiyle karşılaştırması (belgenin durumunu değiştirmez) -->
+            <div class="card shadow-sm border-0 mb-4">
+                <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+                    <span class="fw-semibold">Veri Seti Karşılaştırması</span>
+                    <span class="badge @veriSeti.RozetSinifi">@veriSeti.Ozet</span>
+                </div>
+                @if (!veriSeti.Bulundu)
+                {
+                    <div class="card-body small text-muted">Veri setinde bulunamadı: @veriSeti.Eslesme.</div>
+                }
+                else
+                {
+                    <div class="px-3 pt-2 small text-muted">Kayıt @veriSeti.Eslesme bulundu.</div>
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0 small">
+                            <thead class="table-light">
+                                <tr><th class="ps-3">Alan</th><th>Belgede</th><th>Veri setinde</th><th>Sonuç</th></tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var a in veriSeti.Alanlar)
+                                {
+                                    <tr class="@a.SatirSinifi">
+                                        <th class="ps-3 fw-semibold">@a.Alan</th>
+                                        <td>@(a.Sonuc == VeriSetiAlanSonucu.Okunamadi ? "okunamadı" : a.Belgede)</td>
+                                        <td>@a.VeriSetinde</td>
+                                        <td>
+                                            @a.SonucMetni
+                                            @if (!string.IsNullOrEmpty(a.Not)) { <div class="text-muted">@a.Not</div> }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
             </div>
 
             <!-- Google Form otomatik gönderimi (4.6) -->
@@ -219,7 +267,53 @@
 
             <!-- Okunan alanlar -->
             <div class="card shadow-sm border-0 mb-4">
-                <div class="card-header bg-dark text-white fw-semibold">Belgeden Okunan Alanlar</div>
+                <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+                    <span class="fw-semibold">Belgeden Okunan Alanlar</span>
+                    <button class="btn btn-sm btn-light" type="button" data-bs-toggle="collapse" data-bs-target="#duzeltmeFormu">Alanları Düzelt</button>
+                </div>
+
+                <!-- Admin alan düzeltmesi: her durumdaki belgede (Tamamlandı da) yapılabilir -->
+                <div class="collapse @(Model.DuzeltmeHatalari.Count > 0 ? "show" : "")" id="duzeltmeFormu">
+                    <div class="card-body border-bottom bg-light small">
+                        <div class="text-muted mb-2">
+                            Değiştirdiğiniz alanlar belgeye yazılır, öğrencinin panelinde "yönetici düzeltmesi" olarak görünür ve kurallar yeniden çalışır.
+                            Tamamlandı belge Tamamlandı ve kilitli kalır. Tarihler gg.aa.yyyy, "T.C. / uyruk" ve "e-posta / telefon" alanları "a / b" biçimindedir.
+                        </div>
+                        @if (Model.DuzeltmeHatalari.Count > 0)
+                        {
+                            <div class="alert alert-danger py-2">
+                                <ul class="mb-0">@foreach (var h in Model.DuzeltmeHatalari) { <li>@h</li> }</ul>
+                            </div>
+                        }
+                        <form method="post" asp-page-handler="Duzelt" asp-route-id="@belge.Id">
+                            <div class="row g-2">
+                                @foreach (var alan in Model.Alanlar)
+                                {
+                                    var secenekler = Ek16Aktarici.Secenekler(alan.Anahtar);
+                                    <div class="col-md-6">
+                                        <label class="form-label mb-0" for="@($"duzelt_{alan.Anahtar}")">@alan.Ad</label>
+                                        @if (secenekler != null)
+                                        {
+                                            <select class="form-select form-select-sm" id="@($"duzelt_{alan.Anahtar}")" name="Duzeltme[@alan.Anahtar]">
+                                                @if (alan.Okunamadi) { <option value="" selected>(okunamadı)</option> }
+                                                @foreach (var s in secenekler)
+                                                {
+                                                    <option value="@s" selected="@(!alan.Okunamadi && alan.Deger == s)">@(s.Length == 0 ? "(boş)" : s)</option>
+                                                }
+                                            </select>
+                                        }
+                                        else
+                                        {
+                                            <input class="form-control form-control-sm @(alan.Okunamadi ? "border-warning" : "")" id="@($"duzelt_{alan.Anahtar}")"
+                                                   name="Duzeltme[@alan.Anahtar]" value="@alan.Deger" placeholder="@(alan.Okunamadi ? "okunamadı" : "")" />
+                                        }
+                                    </div>
+                                }
+                            </div>
+                            <button type="submit" class="btn btn-primary btn-sm mt-3">Düzeltmeleri Kaydet</button>
+                        </form>
+                    </div>
+                </div>
                 <div class="table-responsive">
                     <table class="table table-sm align-middle mb-0 small">
                         <tbody>
@@ -246,6 +340,15 @@
                             <tr class="table-light">
                                 <th class="ps-3 fw-semibold">Öğrencinin seçtiği tarih aralığı</th>
                                 <td>@belge.SecilenBaslangicTarihi.ToString("dd.MM.yyyy") - @belge.SecilenBitisTarihi.ToString("dd.MM.yyyy")</td>
+                            </tr>
+                            <tr class="table-light">
+                                <th class="ps-3 fw-semibold">Öğrencinin beyanı</th>
+                                <td>
+                                    Firma: @(string.IsNullOrEmpty(belge.BeyanFirmaAdi) ? "-" : belge.BeyanFirmaAdi) ·
+                                    öğretim yılı: @(string.IsNullOrEmpty(belge.BeyanOgretimYili) ? "-" : belge.BeyanOgretimYili) ·
+                                    yurt dışı: @EH(belge.BeyanYurtdisiStajiMi) · ücret: @EH(belge.BeyanUcretAliyorMu) ·
+                                    mühendis sayısı: @(belge.BeyanMuhendisSayisi?.ToString() ?? "-")
+                                </td>
                             </tr>
                             @if (!string.IsNullOrEmpty(belge.MuhendisBolumu))
                             {

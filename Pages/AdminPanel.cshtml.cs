@@ -3,12 +3,13 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using StajSistemi.Modeller;
+using StajSistemi.Servisler;
 using StajSistemi.Veri;
 
 namespace StajSistemiWeb.Pages
 {
-    // Tablodaki bir satır: belge + sahibi olan öğrenci
-    public record BasvuruSatiri(Ek16Belgesi Belge, Ogrenci Ogrenci);
+    // Tablodaki bir satır: belge + sahibi olan öğrenci + belgenin veri setiyle karşılaştırması
+    public record BasvuruSatiri(Ek16Belgesi Belge, Ogrenci Ogrenci, VeriSetiKarsilastirmasi? VeriSeti = null);
 
     // Admin paneli sekmeleri (?sekme=...):
     //  basvurular  : bütün başvurular, statü / öğrenci no-ad / yükleme tarihine göre filtre
@@ -51,6 +52,10 @@ namespace StajSistemiWeb.Pages
         [BindProperty(SupportsGet = true)]
         public DateTime? BitisTarihi { get; set; }
 
+        // Veri seti karşılaştırmasına göre filtre: "uyusuyor", "fark", "bulunamadi"
+        [BindProperty(SupportsGet = true)]
+        public string? VeriSetiDurumu { get; set; }
+
         // ---- Ek-17 formu (POST) ----
         [BindProperty]
         public List<int> SeciliBelgeler { get; set; } = new();
@@ -72,6 +77,7 @@ namespace StajSistemiWeb.Pages
         public List<Ogrenci> KilitliHesaplar { get; set; } = new();
         public int ToplamOgrenci { get; set; }
         public int BelgesizOgrenci { get; set; }
+        public int VeriSetiKayitSayisi { get; set; }
 
         // Rapor sekmesi
         public List<StatuSayisi> StatuDagilimi { get; set; } = new();
@@ -90,12 +96,16 @@ namespace StajSistemiWeb.Pages
 
             var ogrenciler = await _db.Ogrenciler.ToDictionaryAsync(o => o.Id);
             var belgeler = await _db.Ek16Belgeleri.OrderByDescending(b => b.YuklemeTarihi).ToListAsync();
+            var veriSeti = await _db.VeriSetiKayitlari.ToListAsync();
             ToplamOgrenci = ogrenciler.Count;
             BelgesizOgrenci = ogrenciler.Keys.Count(id => belgeler.All(b => b.OgrenciId != id));
+            VeriSetiKayitSayisi = veriSeti.Count;
 
+            // Her belge, öğrenci no / kimlik no ile eşleşen veri seti kaydıyla karşılaştırılır (durumu değiştirmez)
             var satirlar = belgeler
                 .Where(b => ogrenciler.ContainsKey(b.OgrenciId))
-                .Select(b => new BasvuruSatiri(b, ogrenciler[b.OgrenciId]))
+                .Select(b => new BasvuruSatiri(b, ogrenciler[b.OgrenciId],
+                                               VeriSetiKarsilastirici.Karsilastir(b, ogrenciler[b.OgrenciId], veriSeti)))
                 .ToList();
 
             Basvurular = Filtrele(satirlar).ToList();
@@ -125,6 +135,9 @@ namespace StajSistemiWeb.Pages
                     s.Ogrenci.OgrenciNo.Contains(aranan, StringComparison.Ordinal)
                     || TurkceKarsilastirma.IndexOf($"{s.Ogrenci.Ad} {s.Ogrenci.Soyad}", aranan, CompareOptions.IgnoreCase) >= 0);
             }
+
+            if (!string.IsNullOrWhiteSpace(VeriSetiDurumu))
+                satirlar = satirlar.Where(s => s.VeriSeti?.FiltreDegeri == VeriSetiDurumu);
 
             // Yükleme tarihine göre (bitiş günü dahil)
             if (BaslangicTarihi != null)

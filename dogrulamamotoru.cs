@@ -19,6 +19,7 @@ namespace StajSistemi.Dogrulama
             {
                 new TcKimlikDogrulayici(),
                 new OgrenciBilgiKarsilastirmaDogrulayici(),
+                new OgrenciBeyaniKarsilastirmaDogrulayici(),
                 new StajTarihDogrulayici(tatilTakvimi.Tarihler),
                 new HaftaSonuTutarlilikDogrulayici(),
                 new IsverenOnayDogrulayici(),

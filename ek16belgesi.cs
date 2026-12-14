@@ -41,6 +41,10 @@ namespace StajSistemi.Modeller
         // Admin elle inceleyip "Hatalı / Eksik" yaptığında yazdığı not (öğrenci panelinde görünür)
         public string AdminNotu { get; set; } = string.Empty;
 
+        // Admin'in belge alanlarında yaptığı düzeltmeler, ör. "14.12.2026 15:30 · Telefon: "..." → "..."".
+        // Admin ve öğrenci sayfalarında görünür; öğrenci yeni belge yükleyince silinir.
+        public List<string> AdminDuzeltmeleri { get; set; } = new();
+
         // ---- ÖĞRENCİNİN bölümü ----
         public string TcKimlikNo { get; set; } = string.Empty;
         public string Uyruk { get; set; } = string.Empty;
@@ -90,6 +94,14 @@ namespace StajSistemi.Modeller
         public DateTime SecilenBaslangicTarihi { get; set; }
         public DateTime SecilenBitisTarihi { get; set; }
         public List<DayOfWeek> SecilenHaftalikGunler { get; set; } = new();
+
+        // Öğrencinin yükleme formunda girdiği staj bilgileri (öğrenci beyanı). Belgeden okunanlarla karşılaştırılır
+        // (OgrenciBeyaniKarsilastirmaDogrulayici). Boş/null ise o alan karşılaştırılmaz (ör. bu alanlardan önce yüklenen belge).
+        public string BeyanFirmaAdi { get; set; } = string.Empty;
+        public string BeyanOgretimYili { get; set; } = string.Empty;
+        public bool? BeyanYurtdisiStajiMi { get; set; }
+        public bool? BeyanUcretAliyorMu { get; set; }
+        public int? BeyanMuhendisSayisi { get; set; }
 
         // ---- İŞVEREN VEYA YETKİLİNİN bölümü ----
         public string IsverenAdSoyad { get; set; } = string.Empty;

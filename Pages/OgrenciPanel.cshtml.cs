@@ -10,8 +10,8 @@ using StajSistemi.Veri;
 namespace StajSistemiWeb.Pages
 {
     // Akış: 1) Ek-16 yükle  2) staj tarihleri/günleri (öğrenci seçer)
-    //       → görüntü işleme servisi belgeyi okur → doğrulama motoru çalışır
-    //       3) doğrulama raporu  4) (Tamamlandı ise) Google Form
+    //       3) staj bilgileri (öğrenci beyanı) → görüntü işleme servisi belgeyi okur → doğrulama motoru çalışır
+    //       4) doğrulama raporu  5) (Tamamlandı ise) Google Form
     public class OgrenciPanelModel : YetkiliSayfaModel
     {
         protected override string GerekenRol => Roller.Ogrenci;
@@ -64,9 +64,22 @@ namespace StajSistemiWeb.Pages
         [BindProperty]
         public string? MuhendisBolumu { get; set; }
 
-        // 6.5: Belgede 1-4 mühendis yazıyorsa mühendisin mezun olduğu bölümü soran kutu gösterilir
+        // Öğrencinin hesap bilgilerini düzelttiği form (belgesi Tamamlandı değilken)
+        [BindProperty]
+        public HesapBilgileri Hesap { get; set; } = new();
+
+        public List<string> HesapHatalari { get; set; } = new();
+
+        // Hata varsa düzeltme formu açık gelir
+        public bool HesapFormuAcik { get; set; }
+
+        // Hesap bilgileri belge Tamamlandı olmadığı sürece düzeltilebilir
+        public bool HesapDuzenlenebilirMi => SonBelge == null || SonBelge.Durum != BelgeStatusu.Tamamlandi;
+
+        // 6.5: 1-4 mühendis varsa mühendisin mezun olduğu bölümü soran kutu gösterilir. Sayı belgeden okunur;
+        // belgede okunamadıysa öğrencinin yükleme formunda girdiği sayı kullanılır.
         public bool MuhendisBolumuSorulsunMu =>
-            SonBelge?.IsyerindekiMuhendisSayisi is int sayi
+            (SonBelge?.IsyerindekiMuhendisSayisi ?? SonBelge?.BeyanMuhendisSayisi) is int sayi
             && sayi >= 1 && sayi < IsverenOnayDogrulayici.BolumSorulacakMuhendisSiniri;
 
         // Belge yoksa ya da kilitli değilse öğrenci yükleme yapabilir
@@ -74,8 +87,9 @@ namespace StajSistemiWeb.Pages
 
         // ---------- Ortak yardımcılar ----------
 
-        // Giriş yapan öğrenciyi ve belgesini veritabanından okur.
-        private async Task<bool> VerileriYukleAsync()
+        // Giriş yapan öğrenciyi ve belgesini veritabanından okur. Hesap formu, öğrencinin gönderdiği
+        // değerler korunsun diye yalnızca hesapFormunuDoldur true ise kayıttaki bilgilerle doldurulur.
+        private async Task<bool> VerileriYukleAsync(bool hesapFormunuDoldur = true)
         {
             int? kullaniciId = HttpContext.Session.GetInt32("KullaniciId");
             if (kullaniciId == null) return false;
@@ -88,6 +102,7 @@ namespace StajSistemiWeb.Pages
                 .OrderByDescending(b => b.Id)
                 .FirstOrDefaultAsync();
 
+            if (hesapFormunuDoldur) Hesap = HesapBilgileri.OgrencidenOlustur(AktifOgrenci);
             return true;
         }
 
@@ -128,7 +143,15 @@ namespace StajSistemiWeb.Pages
                 return Page();
             }
 
-            // 1) Dosya kontrolleri (diske yazmadan önce)
+            // 1) Staj bilgileri (öğrenci beyanı) eksikse belge servise hiç gönderilmez
+            var formHatalari = Form.Denetle();
+            if (formHatalari.Count > 0)
+            {
+                BilgiMesaji = "Staj bilgilerini eksiksiz girin: " + string.Join(" ", formHatalari);
+                return Page();
+            }
+
+            // Dosya kontrolleri (diske yazmadan önce)
             if (Ek16Dosyasi == null || Ek16Dosyasi.Length == 0)
             {
                 BilgiMesaji = "Lütfen Ek-16 belgesini seçin.";
@@ -187,6 +210,7 @@ namespace StajSistemiWeb.Pages
             belge.GoogleFormSonucunuSifirla();  // yeni belge → Google Form yeniden gönderilir (form adresi kalır)
             belge.MuhendisBolumu = string.Empty; // önceki belgenin mühendis bölümü yeni belgeye taşınmaz
             belge.AdminNotu = string.Empty;      // önceki belgeye yazılan yönetici notu yeni belgeye taşınmaz
+            belge.AdminDuzeltmeleri = new();     // yöneticinin önceki belgede yaptığı alan düzeltmeleri de taşınmaz
 
             // 5) Servisin okuduğu alanlar belgeye aktarılır, statü "İnceleniyor" olur
             Ek16Aktarici.Aktar(analiz, belge);
@@ -201,7 +225,7 @@ namespace StajSistemiWeb.Pages
                     belge.HataEkle($"[Belge Okuma] {hata}");
 
                 await _db.SaveChangesAsync();
-                await DenetimKayitlariniYazAsync(belge, new List<KuralSonucu>()); // eski belgenin kural raporu silinir
+                await DenetimKayitlariniYazAsync(_db, belge, AktifOgrenci!.OgrenciNo, new List<KuralSonucu>()); // eski belgenin kural raporu silinir
                 SonBelge = belge;
                 AnalizNotlari.Clear();
                 BilgiMesaji = analiz.Hatalar.FirstOrDefault() ?? "Belge otomatik okunamadı.";
@@ -214,7 +238,7 @@ namespace StajSistemiWeb.Pages
             var sonuc = motor.BelgeyiDenetle(belge, AktifOgrenci!);
 
             await _db.SaveChangesAsync();
-            await DenetimKayitlariniYazAsync(belge, sonuc.Sonuclar);
+            await DenetimKayitlariniYazAsync(_db, belge, AktifOgrenci!.OgrenciNo, sonuc.Sonuclar);
 
             // 7) Belge Tamamlandı olduysa ve form adresi girilmişse Google Form otomatik gönderilir (4.6)
             var formSonucu = await _googleForm.GonderAsync(belge, AktifOgrenci!, HttpContext.RequestAborted);
@@ -234,11 +258,55 @@ namespace StajSistemiWeb.Pages
 
         // Kural sonuçları admin'in belge detay sayfası için saklanır; belgenin önceki denetim kayıtları silinir.
         // Belge Id'si ilk kayıtta veri tabanınca verildiği için bu metot SaveChanges'ten sonra çağrılır.
-        private async Task DenetimKayitlariniYazAsync(Ek16Belgesi belge, List<KuralSonucu> sonuclar)
+        // Admin'in belge detayında alan düzeltmesinden sonra da kullanılır.
+        public static async Task DenetimKayitlariniYazAsync(StajDbContext db, Ek16Belgesi belge, string ogrenciNo, List<KuralSonucu> sonuclar)
         {
-            _db.DogrulamaKayitlari.RemoveRange(_db.DogrulamaKayitlari.Where(k => k.BelgeId == belge.Id));
-            _db.DogrulamaKayitlari.AddRange(sonuclar.Select(s => new DogrulamaKaydi(belge.Id, AktifOgrenci!.OgrenciNo, s)));
+            db.DogrulamaKayitlari.RemoveRange(db.DogrulamaKayitlari.Where(k => k.BelgeId == belge.Id));
+            db.DogrulamaKayitlari.AddRange(sonuclar.Select(s => new DogrulamaKaydi(belge.Id, ogrenciNo, s)));
+            await db.SaveChangesAsync();
+        }
+
+        // Öğrenci hesap bilgilerini düzeltir: belge Tamamlandı değilken, hesap oluşturmadaki kurallarla.
+        // Var olan belgenin raporu kendiliğinden yenilenmez; öğrenci belgeyi yeniden yükleyince yeni bilgilerle karşılaştırılır.
+        public async Task<IActionResult> OnPostHesapBilgileriAsync()
+        {
+            if (!await VerileriYukleAsync(hesapFormunuDoldur: false)) return OturumuKapat();
+            FormuDoldur();
+
+            if (!HesapDuzenlenebilirMi)
+            {
+                Hesap = HesapBilgileri.OgrencidenOlustur(AktifOgrenci!);
+                BilgiMesaji = "Belgeniz 'Tamamlandı' olduğu için hesap bilgileriniz değiştirilemez. Değişiklik için yöneticiye başvurun.";
+                return Page();
+            }
+
+            Hesap.Temizle();
+            HesapHatalari = HesapKayitDenetimi.BilgileriDenetle(Hesap);
+            if (HesapHatalari.Count == 0)
+                HesapHatalari.AddRange(await HesapKayitDenetimi.TekrarlariDenetleAsync(_db, Hesap, AktifOgrenci!.Id));
+
+            if (HesapHatalari.Count > 0)
+            {
+                HesapFormuAcik = true;
+                BilgiMesaji = "Hesap bilgileri kaydedilmedi; formdaki hataları düzeltin.";
+                return Page();
+            }
+
+            Hesap.OgrenciyeAktar(AktifOgrenci!);
             await _db.SaveChangesAsync();
+
+            // Oturumdaki ad ve numara da güncellenir
+            HttpContext.Session.SetString("OgrenciNo", AktifOgrenci!.OgrenciNo);
+            HttpContext.Session.SetString("OgrenciTc", AktifOgrenci.TcKimlikNo);
+            HttpContext.Session.SetString("KullaniciAdi", $"{AktifOgrenci.Ad} {AktifOgrenci.Soyad}");
+
+            ModelState.Clear();
+            Hesap = HesapBilgileri.OgrencidenOlustur(AktifOgrenci);
+            BasariliMi = true;
+            BilgiMesaji = SonBelge == null
+                ? "Hesap bilgileriniz güncellendi."
+                : "Hesap bilgileriniz güncellendi. Belgenizin yeni bilgilerle karşılaştırılması için Ek-16'yı yeniden yükleyin.";
+            return Page();
         }
 
         // 6.5: İş yerinde 5'ten az mühendis varsa öğrenci, mühendisin mezun olduğu bölümü girer.
@@ -331,9 +399,40 @@ namespace StajSistemiWeb.Pages
 
     // Öğrencinin panelde seçtiği bilgiler (6.3): staj tarih aralığı ve haftalık çalışma günleri.
     // Sistem iş gününü bunlarla hesaplar, belgedeki tarihler ve gün sayısıyla karşılaştırır.
-    // Belgedeki diğer bütün alanları görüntü işleme servisi okur.
+    // Ayrıca öğrencinin beyan ettiği staj bilgileri (firma adı, öğretim yılı, E/H alanları, mühendis sayısı)
+    // belgeden okunanlarla karşılaştırılır (OgrenciBeyaniKarsilastirmaDogrulayici).
     public class BelgeFormu
     {
+        private static readonly string[] Donemler = { "Güz", "Bahar", "Yaz" };
+
+        public string? FirmaAdi { get; set; }
+        public string? OgretimYili { get; set; }
+        public bool? YurtdisiStajiMi { get; set; }
+        public bool? UcretAliyorMu { get; set; }
+        public int? MuhendisSayisi { get; set; }
+
+        // Öğretim yılı seçenekleri: geçen, bu ve gelecek öğretim yılı × Güz / Bahar / Yaz (ör. "2026-2027 Bahar")
+        public static List<string> OgretimYiliSecenekleri()
+        {
+            int yil = DateTime.Today.Month >= 9 ? DateTime.Today.Year : DateTime.Today.Year - 1;
+            return Enumerable.Range(yil - 1, 3)
+                .SelectMany(y => Donemler.Select(d => $"{y}-{y + 1} {d}"))
+                .ToList();
+        }
+
+        // Beyan alanları zorunludur; eksikse belge görüntü işleme servisine gönderilmez
+        public List<string> Denetle()
+        {
+            var hatalar = new List<string>();
+            if (string.IsNullOrWhiteSpace(FirmaAdi)) hatalar.Add("Staj yapılan yerin adını yazın.");
+            if (string.IsNullOrWhiteSpace(OgretimYili)) hatalar.Add("Öğretim yılını seçin.");
+            if (YurtdisiStajiMi == null) hatalar.Add("Yurt dışı stajı olup olmadığını seçin.");
+            if (UcretAliyorMu == null) hatalar.Add("Ücret alıp almadığınızı seçin.");
+            if (MuhendisSayisi == null) hatalar.Add("İş yerindeki mühendis sayısını yazın.");
+            else if (MuhendisSayisi < 0) hatalar.Add("Mühendis sayısı negatif olamaz.");
+            return hatalar;
+        }
+
         public DateTime BaslangicTarihi { get; set; } = new DateTime(2027, 7, 5);
         public DateTime BitisTarihi { get; set; } = new DateTime(2027, 7, 30);
 
@@ -347,11 +446,24 @@ namespace StajSistemiWeb.Pages
             belge.SecilenBaslangicTarihi = BaslangicTarihi;
             belge.SecilenBitisTarihi = BitisTarihi;
             belge.SecilenHaftalikGunler = SecilenGunler.Distinct().ToList();
+            belge.BeyanFirmaAdi = FirmaAdi?.Trim() ?? string.Empty;
+            belge.BeyanOgretimYili = OgretimYili?.Trim() ?? string.Empty;
+            belge.BeyanYurtdisiStajiMi = YurtdisiStajiMi;
+            belge.BeyanUcretAliyorMu = UcretAliyorMu;
+            belge.BeyanMuhendisSayisi = MuhendisSayisi;
         }
 
         public static BelgeFormu BelgedenOlustur(Ek16Belgesi belge)
         {
-            var form = new BelgeFormu { SecilenGunler = belge.SecilenHaftalikGunler.ToList() };
+            var form = new BelgeFormu
+            {
+                SecilenGunler = belge.SecilenHaftalikGunler.ToList(),
+                FirmaAdi = belge.BeyanFirmaAdi,
+                OgretimYili = belge.BeyanOgretimYili,
+                YurtdisiStajiMi = belge.BeyanYurtdisiStajiMi,
+                UcretAliyorMu = belge.BeyanUcretAliyorMu,
+                MuhendisSayisi = belge.BeyanMuhendisSayisi
+            };
             if (belge.SecilenBaslangicTarihi != default) form.BaslangicTarihi = belge.SecilenBaslangicTarihi;
             if (belge.SecilenBitisTarihi != default) form.BitisTarihi = belge.SecilenBitisTarihi;
             return form;

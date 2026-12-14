@@ -129,6 +129,13 @@ namespace StajSistemi.Servisler
                         continue;
                     }
 
+                    // Bilinçli boş bırakılan soru (ör. "Devam Etmediği Günler"): değer gönderilmez, eşleşmeyen soru sayılmaz
+                    if (alan.BilincliBos)
+                    {
+                        gonderilenler.Add($"{soru.Baslik} → {BilincliBosMetni}");
+                        continue;
+                    }
+
                     string deger = alan.Deger(belge, ogrenci, soru.Tur == FormSorusu.TarihTuru);
                     if (string.IsNullOrWhiteSpace(deger))
                     {
@@ -267,7 +274,11 @@ namespace StajSistemi.Servisler
 
         // Bir Ek-16 alanı: görünen ad, başlıkta aranacak anahtar kelime kuralı ve forma gidecek değer.
         // tarihTuru: soru Google Forms'ta TARİH türündeyse true → YYYY-MM-DD; metin sorusunda gg.aa.yyyy
-        public record FormAlani(string Ad, Func<Baslik, bool> Eslesir, Func<Ek16Belgesi, Ogrenci, bool, string> Deger);
+        // BilincliBos: soru tanınır ama değer gönderilmez (Ek-16'da karşılığı yok, staj sonunda doldurulur)
+        public record FormAlani(string Ad, Func<Baslik, bool> Eslesir, Func<Ek16Belgesi, Ogrenci, bool, string> Deger, bool BilincliBos = false);
+
+        // Bilinçli boş bırakılan sorunun sonuç tablosunda görünen değeri
+        public const string BilincliBosMetni = "(bilinçli olarak boş bırakıldı)";
 
         // Başlığın normalleştirilmiş hali: Türkçe karakterler sadeleşir, büyük/küçük harf ve noktalama yok sayılır.
         // "T.C. Kimlik No / Uyruk" → kelimeler {tc, kimlik, no, uyruk}; "E-posta" → {eposta}
@@ -325,6 +336,8 @@ namespace StajSistemi.Servisler
         // 4.3 kuralı belgeyle eşleştiğini doğruladı, OCR harf hatası forma taşınmaz. Staj ve işletme bilgileri Ek-16'dan gelir.
         public static readonly IReadOnlyList<FormAlani> Alanlar = new List<FormAlani>
         {
+            // Hocanın formundaki Ek-17 sütunu: staj başlarken bilinmez, bu yüzden bilinçli boş gönderilir
+            new("Devam etmediği günler", b => b.Baslar("devam"), (e, o, t) => "", BilincliBos: true),
             new("İşletme adresi", b => Isletme(b) && b.Baslar("adres"), (e, o, t) => e.FirmaAdresi.Trim()),
             new("İşletme telefonu", b => Isletme(b) && (b.Baslar("telefon", "gsm") || b.Kelime("tel")), (e, o, t) => e.FirmaTelefonu.Trim()),
             new("İşletme e-postası", b => Isletme(b) && b.Baslar("eposta", "mail"), (e, o, t) => e.FirmaEposta.Trim()),

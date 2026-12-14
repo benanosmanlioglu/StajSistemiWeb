@@ -4,7 +4,7 @@
     ViewData["Title"] = "Öğrenci Veri Seti Yükle";
 }
 
-<div class="container py-4" style="max-width: 720px;">
+<div class="container py-4" style="max-width: 960px;">
 
     <div class="d-flex justify-content-between align-items-center pb-3 mb-4 border-bottom">
         <h3 class="fw-bold mb-0">Öğrenci Veri Seti Yükle (CSV)</h3>
@@ -15,6 +15,14 @@
     {
         <div class="alert @(Model.Basarili ? "alert-success" : "alert-danger")" role="alert">
             @Model.Mesaj
+        </div>
+    }
+
+    @if (Model.YokSayilanSutunlar.Count > 0)
+    {
+        <div class="alert alert-info small" role="alert">
+            Dosyadaki şu sütunlar okunmadı: <strong>@string.Join(", ", Model.YokSayilanSutunlar)</strong>.
+            Veri setinde şifre tutulmaz; öğrenciler hesaplarını ve şifrelerini kendileri oluşturur.
         </div>
     }
 
@@ -35,8 +43,13 @@
 
     <div class="card shadow-sm border-0">
         <div class="card-body">
-            <p class="text-muted mb-3">
-                Veritabanında kayıtlı öğrenci sayısı: <strong>@Model.KayitliOgrenciSayisi</strong>
+            <p class="text-muted mb-1">
+                Veri setindeki kayıt sayısı: <strong>@Model.VeriSeti.Count</strong> ·
+                öğrencilerin açtığı hesap sayısı: <strong>@Model.HesapSayisi</strong>
+            </p>
+            <p class="small text-muted mb-3">
+                Veri seti yalnızca admin arayüzünde belgelerden okunan bilgilerle karşılaştırma için kullanılır; hesap oluşturmaz.
+                Aynı öğrenci no ile yeniden yüklenen satır kaydı günceller, yeni öğrenci no eklenir.
             </p>
 
             <form method="post" enctype="multipart/form-data">
@@ -45,11 +58,37 @@
                     <input asp-for="CsvDosyasi" type="file" accept=".csv" class="form-control" />
                     <div class="form-text">
                         Sütunlar <code>;</code> ile ayrılmalı ve ilk satır başlık olmalıdır
-                        (id;eposta;parolaozeti;tckimlikno;ogrencino;ad;soyad;...).
+                        (eposta;tckimlikno;ogrencino;ad;soyad;dogumtarihi;...). Şifre sütunu varsa okunmaz.
                     </div>
                 </div>
-                <button type="submit" class="btn btn-primary">Yükle ve Veritabanına Kaydet</button>
+                <button type="submit" class="btn btn-primary">Yükle ve Veri Setine Kaydet</button>
             </form>
         </div>
     </div>
+
+    @if (Model.VeriSeti.Count > 0)
+    {
+        <div class="card shadow-sm border-0 mt-4">
+            <div class="card-header bg-light fw-semibold">Veri setindeki kayıtlar</div>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0 small">
+                    <thead class="table-light">
+                        <tr><th class="ps-3">Öğrenci No</th><th>Ad Soyad</th><th>T.C. / Yabancı No</th><th>Bölüm</th><th>Yüklenme</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var k in Model.VeriSeti)
+                        {
+                            <tr>
+                                <td class="ps-3 fw-semibold">@k.OgrenciNo</td>
+                                <td>@k.Ad @k.Soyad</td>
+                                <td>@k.TcKimlikNo</td>
+                                <td>@k.Bolum</td>
+                                <td>@k.YuklenmeZamani.ToString("dd.MM.yyyy HH:mm")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
 </div>

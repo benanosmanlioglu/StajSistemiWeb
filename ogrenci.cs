@@ -3,6 +3,8 @@ using System.Collections.Generic;
 
 namespace StajSistemi.Modeller
 {
+    // Öğrencinin kendi oluşturduğu hesap. Bilgiler kayıt formunda öğrencinin girdiği değerlerdir;
+    // Ek-16'dan okunanlar bu bilgilerle karşılaştırılır (4.3). Admin'in yüklediği veri seti ayrı tablodadır (VeriSetiKaydi).
     public class Ogrenci : Kullanici
     {
         public string TcKimlikNo { get; private set; } = string.Empty;
@@ -17,7 +19,6 @@ namespace StajSistemi.Modeller
         public int TamamlananStajGunu { get; private set; }
         // Resmi Ek-16'daki sağlık yardım statüsü (1-6)
         public int SaglikYardimStatusu { get; private set; }
-        public string Ek16TeslimYili { get; private set; } = string.Empty;
 
         public List<Ek16Belgesi> YuklenenBelgeler { get; private set; } = new();
 
@@ -37,7 +38,6 @@ namespace StajSistemi.Modeller
             DateTime dogumTarihi,
             string adres,
             string telefon,
-            string ek16TeslimYili,
             int tamamlananStajGunu,
             int saglikYardimStatusu
         ) : base(id, eposta, parolaOzeti, "Ogrenci")
@@ -51,13 +51,42 @@ namespace StajSistemi.Modeller
             this.DogumTarihi = dogumTarihi;
             this.Adres = adres;
             this.Telefon = telefon;
-            this.Ek16TeslimYili = ek16TeslimYili;
-            this.TamamlananStajGunu = tamamlananStajGunu; 
+            this.TamamlananStajGunu = tamamlananStajGunu;
             this.SaglikYardimStatusu = saglikYardimStatusu;
             this.YuklenenBelgeler = new List<Ek16Belgesi>();
         }
 
-       
+        // Öğrenci hesap bilgilerini panelden düzeltir (belgesi Tamamlandı değilken). Değerler kayıt kurallarıyla
+        // önceden doğrulanmış olmalıdır (HesapKayitDenetimi); şifre burada değişmez.
+        public void BilgileriGuncelle(
+            string eposta,
+            string tcKimlikNo,
+            string ogrenciNo,
+            string ad,
+            string soyad,
+            string uyruk,
+            string bolum,
+            DateTime dogumTarihi,
+            string adres,
+            string telefon,
+            int tamamlananStajGunu,
+            int saglikYardimStatusu)
+        {
+            EpostayiGuncelle(eposta);
+            this.TcKimlikNo = tcKimlikNo;
+            this.OgrenciNo = ogrenciNo;
+            this.Ad = ad;
+            this.Soyad = soyad;
+            this.Uyruk = uyruk;
+            this.Bolum = bolum;
+            this.DogumTarihi = dogumTarihi;
+            this.Adres = adres;
+            this.Telefon = telefon;
+            this.TamamlananStajGunu = tamamlananStajGunu;
+            this.SaglikYardimStatusu = saglikYardimStatusu;
+        }
+
+
         public void BelgeYukle(Ek16Belgesi yeniBelge)
         {
             if (this.KilitliMi)
@@ -73,7 +102,7 @@ namespace StajSistemi.Modeller
             }
         }
 
-       
+
          public void StajGunuEkle(int gunSayisi)
         {
             if (gunSayisi > 0)

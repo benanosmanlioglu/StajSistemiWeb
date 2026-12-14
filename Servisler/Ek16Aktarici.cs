@@ -49,6 +49,196 @@ namespace StajSistemi.Servisler
 
         public static string AlanAdi(string anahtar) => AlanAdlari.TryGetValue(anahtar, out var ad) ? ad : anahtar;
 
+        // OkunamayanAlanlar görünen adları tutar (ör. "Doğum tarihi (okunan "..." beklenen biçimde değil)").
+        // Veri tabanından okunan belgede OkunamayanAnahtarlar boştur; alanın okunup okunamadığı buradan bulunur.
+        public static bool OkunamadiMi(Ek16Belgesi belge, string anahtar)
+        {
+            string ad = AlanAdi(anahtar);
+            return belge.OkunamayanAlanlar.Any(o => o == ad || o.StartsWith(ad + " (", StringComparison.Ordinal));
+        }
+
+        // Kurallar veri tabanından okunan belgede yeniden çalıştırılacaksa (admin alan düzeltmesi) okunamayan
+        // anahtarlar görünen adlardan geri kurulur
+        public static void OkunamayanAnahtarlariGeriKur(Ek16Belgesi belge)
+        {
+            belge.OkunamayanAnahtarlar = new HashSet<string>(AlanAdlari.Keys.Where(a => OkunamadiMi(belge, a)));
+        }
+
+        // ---------- Admin'in alan düzeltmesi ----------
+
+        // Belge detayında gösterilen ve admin'in düzeltebildiği alanlar, Ek-16'daki sırayla
+        public static readonly IReadOnlyList<string> DuzeltilebilirAlanlar = new[]
+        {
+            "TcKimlikUyruk", "AdSoyad", "OncekiStajGunu", "DogumTarihi", "OgretimYili", "OgrenciNo", "EpostaTelefon",
+            "IkametgahAdresi", "SaglikYardimStatusu", "FirmaAdi", "YurtdisiStaji", "HizmetAlani", "StajBaslamaTarihi",
+            "FirmaTelefon", "StajBitisTarihi", "FirmaFaks", "StajGunSayisi", "FirmaEposta", "HaftaSonuCalisma", "FirmaWeb",
+            "CalisanSayisi", "MuhendisSayisi", "UcretAliyor", "FirmaAdres", "IsverenAdSoyad", "IsverenUnvan",
+            "IsverenEposta", "IsverenTelefon", "KaseImza", "OgrenciOnayi", "DanismanOnayi"
+        };
+
+        // Seçmeli alanların seçenekleri (diğerleri metin kutusu)
+        public static IReadOnlyList<string>? Secenekler(string anahtar) => anahtar switch
+        {
+            "YurtdisiStaji" or "HaftaSonuCalisma" or "UcretAliyor" => new[] { "", "E", "H" },
+            "SaglikYardimStatusu" => new[] { "", "1", "2", "3", "4", "5", "6" },
+            "KaseImza" => new[] { "Var", "Yok" },
+            "OgrenciOnayi" or "DanismanOnayi" => new[] { "Boş", "Dolu" },
+            _ => null
+        };
+
+        // Alanın belge detayında görünen değeri (boş metin = belgede boş)
+        public static string AlanDegeri(Ek16Belgesi b, string anahtar)
+        {
+            static string Tarih(DateTime? t) => t == null || t == default(DateTime) ? "" : t.Value.ToString("dd.MM.yyyy");
+            static string EH(bool? d) => d == null ? "" : d.Value ? "E" : "H";
+            static string Birlestir(string a, string c) =>
+                string.Join(" / ", new[] { a, c }.Where(x => !string.IsNullOrWhiteSpace(x)));
+
+            return anahtar switch
+            {
+                "TcKimlikUyruk" => Birlestir(b.TcKimlikNo, b.Uyruk),
+                "AdSoyad" => b.AdSoyad,
+                "OncekiStajGunu" => b.OncekiStajGunu?.ToString() ?? "",
+                "DogumTarihi" => Tarih(b.DogumTarihi),
+                "OgretimYili" => b.OgretimYili,
+                "OgrenciNo" => b.OgrenciNo,
+                "EpostaTelefon" => Birlestir(b.OgrenciEposta, b.OgrenciTelefonu),
+                "IkametgahAdresi" => b.OgrenciAdresi,
+                "SaglikYardimStatusu" => b.SaglikYardimStatusu switch { null => "", 0 => "birden fazla işaretli", var s => s.ToString()! },
+                "FirmaAdi" => b.FirmaAdi,
+                "YurtdisiStaji" => EH(b.YurtdisiStajiMi),
+                "HizmetAlani" => b.FirmaHizmetAlani,
+                "StajBaslamaTarihi" => Tarih(b.BaslangicTarihi),
+                "FirmaTelefon" => b.FirmaTelefonu,
+                "StajBitisTarihi" => Tarih(b.BitisTarihi),
+                "FirmaFaks" => b.FirmaFaksNo,
+                "StajGunSayisi" => b.ToplamIsGunu > 0 ? b.ToplamIsGunu.ToString() : "",
+                "FirmaEposta" => b.FirmaEposta,
+                "HaftaSonuCalisma" => EH(b.HaftaSonuCalisiliyorMu),
+                "FirmaWeb" => b.FirmaWebAdresi,
+                "CalisanSayisi" => b.CalisanSayisi?.ToString() ?? "",
+                "MuhendisSayisi" => b.IsyerindekiMuhendisSayisi?.ToString() ?? "",
+                "UcretAliyor" => EH(b.UcretAliyorMu),
+                "FirmaAdres" => b.FirmaAdresi,
+                "IsverenAdSoyad" => b.IsverenAdSoyad,
+                "IsverenUnvan" => b.IsverenUnvani,
+                "IsverenEposta" => b.IsverenEposta,
+                "IsverenTelefon" => b.IsverenTelefonu,
+                "KaseImza" => b.KaseVeImzaVarMi ? "Var" : "Yok",
+                "OgrenciOnayi" => b.OgrenciOnayVarMi ? "Dolu" : "Boş",
+                "DanismanOnayi" => b.DanismanOnayVarMi ? "Dolu" : "Boş",
+                _ => ""
+            };
+        }
+
+        // Admin'in yazdığı değeri belgeye yazar. Değer biçime uymuyorsa (tarih, sayı, E/H ...) belge değişmez,
+        // hata mesajı döner. Boş metin alanı belgede boş yapar.
+        public static bool AlanaYaz(Ek16Belgesi b, string anahtar, string metin, out string hata)
+        {
+            hata = string.Empty;
+            metin = metin.Trim();
+            string ad = AlanAdi(anahtar);
+
+            bool TarihCevir(out DateTime? tarih)
+            {
+                tarih = null;
+                if (metin.Length == 0) return true;
+                if (DateTime.TryParseExact(metin, TarihBicimleri, CultureInfo.InvariantCulture, DateTimeStyles.None, out var t))
+                {
+                    tarih = t;
+                    return true;
+                }
+                return false;
+            }
+
+            bool SayiCevir(out int? sayi)
+            {
+                sayi = null;
+                if (metin.Length == 0) return true;
+                if (int.TryParse(metin.Replace(" ", ""), NumberStyles.Integer, CultureInfo.InvariantCulture, out int s) && s >= 0)
+                {
+                    sayi = s;
+                    return true;
+                }
+                return false;
+            }
+
+            bool EvetHayirCevir(out bool? deger)
+            {
+                deger = null;
+                switch (metin.ToUpper(new CultureInfo("tr-TR")))
+                {
+                    case "": return true;
+                    case "E": case "EVET": deger = true; return true;
+                    case "H": case "HAYIR": deger = false; return true;
+                    default: return false;
+                }
+            }
+
+            switch (anahtar)
+            {
+                case "TcKimlikUyruk":
+                    (b.TcKimlikNo, b.Uyruk) = IkiyeAyir(metin);
+                    b.TcKimlikNo = b.TcKimlikNo.Replace(" ", "");
+                    return true;
+                case "AdSoyad": b.AdSoyad = metin; return true;
+                case "OgretimYili": b.OgretimYili = metin; return true;
+                case "OgrenciNo": b.OgrenciNo = metin.Replace(" ", ""); return true;
+                case "IkametgahAdresi": b.OgrenciAdresi = metin; return true;
+                case "EpostaTelefon":
+                    var (birinci, ikinci) = IkiyeAyir(metin);
+                    (b.OgrenciEposta, b.OgrenciTelefonu) = birinci.Contains('@') || ikinci.Length == 0 && !birinci.Any(char.IsDigit)
+                        ? (birinci, ikinci) : (ikinci, birinci);
+                    return true;
+                case "FirmaAdi": b.FirmaAdi = metin; return true;
+                case "HizmetAlani": b.FirmaHizmetAlani = metin; return true;
+                case "FirmaTelefon": b.FirmaTelefonu = metin; return true;
+                case "FirmaFaks": b.FirmaFaksNo = metin; return true;
+                case "FirmaEposta": b.FirmaEposta = metin; return true;
+                case "FirmaWeb": b.FirmaWebAdresi = metin; return true;
+                case "FirmaAdres": b.FirmaAdresi = metin; return true;
+                case "IsverenAdSoyad": b.IsverenAdSoyad = metin; return true;
+                case "IsverenUnvan": b.IsverenUnvani = metin; return true;
+                case "IsverenEposta": b.IsverenEposta = metin; return true;
+                case "IsverenTelefon": b.IsverenTelefonu = metin; return true;
+
+                case "DogumTarihi" when TarihCevir(out var dogum): b.DogumTarihi = dogum; return true;
+                case "StajBaslamaTarihi" when TarihCevir(out var baslama): b.BaslangicTarihi = baslama ?? default; return true;
+                case "StajBitisTarihi" when TarihCevir(out var bitis): b.BitisTarihi = bitis ?? default; return true;
+                case "DogumTarihi" or "StajBaslamaTarihi" or "StajBitisTarihi":
+                    hata = $"{ad}: \"{metin}\" tarih değil (gg.aa.yyyy).";
+                    return false;
+
+                case "OncekiStajGunu" when SayiCevir(out var onceki): b.OncekiStajGunu = onceki; return true;
+                case "CalisanSayisi" when SayiCevir(out var calisan): b.CalisanSayisi = calisan; return true;
+                case "MuhendisSayisi" when SayiCevir(out var muhendis): b.IsyerindekiMuhendisSayisi = muhendis; return true;
+                case "StajGunSayisi" when SayiCevir(out var gun): b.ToplamIsGunu = gun ?? 0; return true;
+                case "OncekiStajGunu" or "CalisanSayisi" or "MuhendisSayisi" or "StajGunSayisi":
+                    hata = $"{ad}: \"{metin}\" sayı değil.";
+                    return false;
+
+                case "YurtdisiStaji" when EvetHayirCevir(out var yurtdisi): b.YurtdisiStajiMi = yurtdisi; return true;
+                case "HaftaSonuCalisma" when EvetHayirCevir(out var haftaSonu): b.HaftaSonuCalisiliyorMu = haftaSonu; return true;
+                case "UcretAliyor" when EvetHayirCevir(out var ucret): b.UcretAliyorMu = ucret; return true;
+                case "YurtdisiStaji" or "HaftaSonuCalisma" or "UcretAliyor":
+                    hata = $"{ad}: \"{metin}\" E ya da H olmalı.";
+                    return false;
+
+                case "SaglikYardimStatusu":
+                    if (metin.Length == 0) { b.SaglikYardimStatusu = null; return true; }
+                    if (int.TryParse(metin, out int statu) && statu is >= 1 and <= 6) { b.SaglikYardimStatusu = statu; return true; }
+                    hata = $"{ad}: 1-6 arasında bir sayı olmalı.";
+                    return false;
+
+                case "KaseImza": b.KaseVeImzaVarMi = metin == "Var"; return true;
+                case "OgrenciOnayi": b.OgrenciOnayVarMi = metin == "Dolu"; return true;
+                case "DanismanOnayi": b.DanismanOnayVarMi = metin == "Dolu"; return true;
+            }
+
+            hata = $"{ad} düzeltilemez.";
+            return false;
+        }
+
         public static void Aktar(AnalizSonucu analiz, Ek16Belgesi belge)
         {
             // Raporda görünen ad; OCR'ın okuyup biçime uymadığı için kabul etmediği metin varsa o da yazılır

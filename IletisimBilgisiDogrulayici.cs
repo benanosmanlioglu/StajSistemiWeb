@@ -37,8 +37,8 @@ namespace StajSistemi.Dogrulama.Kurallar
 
         // Adres: Mahalle, Cadde/Sokak/Bulvar, No, Daire, İlçe/İl. Parçalar virgüle göre değil anahtar kelimelere
         // göre bulunur (AdresAyristirici); virgüllü/virgülsüz ve "No:15" / "No: 15" yazımları aynı kabul edilir.
-        // Eksik parçaların hepsi tek mesajda adıyla raporlanır.
-        private static void AdresiDenetle(string? adres, List<string> hatalar)
+        // Eksik parçaların hepsi tek mesajda adıyla raporlanır. Hesap oluşturma / düzeltme formu da bunu kullanır.
+        public static void AdresiDenetle(string? adres, List<string> hatalar)
         {
             if (string.IsNullOrWhiteSpace(adres))
             {
@@ -53,8 +53,8 @@ namespace StajSistemi.Dogrulama.Kurallar
         }
 
         // Telefon ve e-postanın ikisi de zorunlu. Biri boşsa ayrıca biçim hatası verilmez,
-        // tek bir "zorunludur" mesajı gösterilir; dolu olanın biçimi yine kontrol edilir.
-        private static void TelefonVeEpostayiDenetle(string? telefon, string? eposta, List<string> hatalar)
+        // tek bir "zorunludur" mesajı gösterilir; dolu olanın biçimi yine kontrol edilir. Hesap formu da bunu kullanır.
+        public static void TelefonVeEpostayiDenetle(string? telefon, string? eposta, List<string> hatalar)
         {
             bool telefonBos = string.IsNullOrWhiteSpace(telefon);
             bool epostaBos = string.IsNullOrWhiteSpace(eposta);
