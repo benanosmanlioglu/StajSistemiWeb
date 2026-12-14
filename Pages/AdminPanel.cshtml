@@ -205,8 +205,9 @@
                                 <td class="fw-bold text-primary">@satir.Ogrenci.OgrenciNo</td>
                                 <td>@satir.Ogrenci.Ad @satir.Ogrenci.Soyad</td>
                                 <td class="small">@satir.Ogrenci.Bolum</td>
-                                <td class="small">@belge.BaslangicTarihi.ToString("dd.MM.yyyy") - @belge.BitisTarihi.ToString("dd.MM.yyyy")</td>
-                                <td>@belge.ToplamIsGunu</td>
+                                @* Belgede olmayan tarih / gün sayısı varsayılan değerde kalır (01.01.0001, 0): "—" gösterilir *@
+                                <td class="small">@(belge.BaslangicTarihi == default ? "—" : belge.BaslangicTarihi.ToString("dd.MM.yyyy")) - @(belge.BitisTarihi == default ? "—" : belge.BitisTarihi.ToString("dd.MM.yyyy"))</td>
+                                <td>@(belge.ToplamIsGunu > 0 ? belge.ToplamIsGunu.ToString() : "—")</td>
                                 <td class="small">@belge.FirmaAdi</td>
                                 <td><span class="badge @satir.VeriSeti?.RozetSinifi" title="@satir.VeriSeti?.Eslesme">@satir.VeriSeti?.Ozet</span></td>
                                 <td class="text-end pe-3">
