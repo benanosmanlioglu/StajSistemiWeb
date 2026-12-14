@@ -10,7 +10,8 @@ namespace GorselIslemeApi.Okuyucular
     //  1) Görüntü kalibre edilir (ölçek + tablo çizgilerinden eğiklik), tablolar bulunur
     //  2) Her değer hücresi şablondaki adresinden bulunur (etiket okunmaz). Yazı olan hücrelerin
     //     kesitleri numaralanıp tek görüntüde birleştirilir ve OCR.space'e TEK istekle gönderilir
-    //  3) Cevap numaralara göre alanlara eşlenir; numarası gelmeyen ya da biçimine uymayan alan "okunamadı" olur
+    //  3) Cevap numaralara göre alanlara eşlenir; numarası gelmeyen ya da biçimine uymayan alan "okunamadı" olur.
+    //     Komşu hücreye taşmış e-posta / telefon kendi alanına alınır (TasanMetinAyiklayici)
     //  4) Kutular ve kaşe mürekkep oranıyla belirlenir (OpenCvSharp)
     public class OcrBelgeOkuyucu : IBelgeOkuyucu
     {
@@ -102,10 +103,32 @@ namespace GorselIslemeApi.Okuyucular
                     numaraliAlanlar.Clear();
                 }
 
-                // 3) Numaraya göre eşleme + biçim denetimi (güven kuralı)
-                foreach (var (no, alan) in numaraliAlanlar)
+                // 3) Numaraya göre eşleme
+                var hamlar = numaraliAlanlar.ToDictionary(
+                    x => x.Value.Anahtar, x => metinler.TryGetValue(x.Key, out var m) ? BicimDenetimi.Sadelestir(m) : string.Empty);
+                var denetlenecekler = numaraliAlanlar.Values.ToList();
+
+                // 3a) Komşu hücreye taşan e-posta / telefon kendi alanına alınır (alan boş ya da okunamadıysa)
+                var ogrenciTablosu = sablon.Tablolar.FirstOrDefault(t => t.Alanlar.Any(a => a.Anahtar == TasanMetinAyiklayici.HedefAnahtar));
+                if (ogrenciTablosu != null)
                 {
-                    string ham = metinler.TryGetValue(no, out var m) ? BicimDenetimi.Sadelestir(m) : string.Empty;
+                    var kaynaklar = TasanMetinAyiklayici.Ayikla(hamlar, ogrenciTablosu.Alanlar);
+                    if (kaynaklar.Count > 0)
+                    {
+                        string hedef = TasanMetinAyiklayici.HedefAnahtar;
+                        sonuc.KomsuHucredenAlinanlar[hedef] = kaynaklar;
+                        sonuc.BosAlanlar.Remove(hedef);
+                        sonuc.OkunamayanAlanlar.Remove(hedef);
+                        if (denetlenecekler.All(a => a.Anahtar != hedef))
+                            denetlenecekler.Add(ogrenciTablosu.Alanlar.First(a => a.Anahtar == hedef));
+                        _gunluk.LogInformation("Taşan e-posta / telefon {Kaynaklar} hücresinden alındı", string.Join(", ", kaynaklar));
+                    }
+                }
+
+                // 3b) Biçim denetimi (güven kuralı)
+                foreach (var alan in denetlenecekler)
+                {
+                    string ham = hamlar[alan.Anahtar];
                     string? deger = ham.Length == 0 ? null : BicimDenetimi.Denetle(alan.Bicim, ham);
                     if (deger != null)
                     {

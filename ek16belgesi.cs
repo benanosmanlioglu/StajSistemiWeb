@@ -135,6 +135,10 @@ namespace StajSistemi.Modeller
         [NotMapped]
         public string TcEslesmeNotu { get; set; } = string.Empty;
 
+        // OCR yolunda komşu hücreye taşmış e-posta / telefon kendi alanına alındıysa rapora yazılacak bilgi notu
+        [NotMapped]
+        public string KomsuHucreNotu { get; set; } = string.Empty;
+
 
         public BelgeStatusu Durum { get; set; } = BelgeStatusu.Yuklendi;
         public bool KilitliMi { get; set; } = false;

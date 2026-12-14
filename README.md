@@ -58,7 +58,7 @@ kendileri belirler. Girilen bilgiler Ek-16 kurallarıyla aynı kurallardan geçe
 
 - T.C. kimlik no resmi algoritmaya uymalı; yabancı uyruklu öğrencinin numarası 11 hanelidir ve 99 ile başlar.
 - Telefon `+90 532 123 45 67` biçiminde olmalı, e-posta geçerli olmalı.
-- Adreste Mahalle, Cadde/Sokak/Bulvar, No, Daire ve İlçe/İl bulunmalı.
+- Adreste Mahalle, Cadde/Sokak/Bulvar, No, Daire ve İlçe/İl bulunmalı. İlçe ve il eğik çizgisiz yazılmışsa ("D:4 İzmit Kocaeli") Daire'den sonraki son iki kelime ilçe ve il sayılır.
 - E-posta, öğrenci no ve kimlik no başka bir hesapta kayıtlı olmamalı.
 - Şifre en az 8 karakter olmalı, en az bir harf ve bir rakam içermeli. Şifre özetlenerek (hash) saklanır.
 
@@ -87,7 +87,7 @@ ve ayrı bir tabloda (`VeriSetiKayitlari`) tutulur.
 | Öğrenci tarafı (kurallar) | Öğrencinin hesap bilgileri (4.3) ve Ek-16 yüklerken girdiği staj bilgileri: tarih aralığı, haftalık günler, firma adı, öğretim yılı, yurt dışı stajı ve ücret (E/H), mühendis sayısı | Belgenin durumunu belirler (Tamamlandı / Hatalı / İnceleniyor) |
 | Admin tarafı | Admin'in yüklediği veri setindeki kayıt (öğrenci no, yoksa kimlik no ile eşleşen) | Listede "Uyuşuyor / N fark / Veri setinde bulunamadı", belge detayında alan alan tablo; belgenin durumunu değiştirmez |
 
-Belge görüntüden (OCR) okunduysa 1-2 karakterlik fark hata sayılmaz, "elle kontrol gerekli" olarak gösterilir.
+Belge görüntüden (OCR) okunduysa 1-2 karakterlik fark hata sayılmaz, "elle kontrol gerekli" olarak gösterilir. El yazısı e-posta / telefon komşu hücreye taşmışsa ve kendi alanı boş ya da okunamadıysa, değer o hücreden alınır; raporda "komşu hücreden alındı" bilgi notu görünür.
 
 Tamamlandı belgeyi öğrenci değiştiremez ve silemez. Admin belge detayında alanları düzeltebilir (düzeltmeler
 öğrencinin panelinde görünür, kurallar yeniden çalışır, belge Tamamlandı kalır), kilidini açabilir ya da belgeyi silebilir.

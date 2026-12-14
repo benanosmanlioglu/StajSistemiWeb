@@ -253,6 +253,10 @@ namespace StajSistemi.Servisler
             belge.OcrHamTc = belge.GoruntudenOkunduMu && analiz.BicimeUymayanlar.TryGetValue("TcKimlikUyruk", out var hamTc)
                 ? hamTc.Trim() : string.Empty;
             belge.TcEslesmeNotu = string.Empty;
+            // Taşan el yazısı (yalnızca OCR yolu): e-posta / telefon komşu hücreden alındıysa raporda bilgi notu
+            belge.KomsuHucreNotu = belge.GoruntudenOkunduMu && analiz.KomsuHucredenAlinanlar.TryGetValue("EpostaTelefon", out var kaynaklar)
+                ? $"E-posta / telefon komşu hücreden alındı ({string.Join(", ", kaynaklar.Select(AlanAdi))} hücresine taşmış el yazısı)."
+                : string.Empty;
             var alanlar = analiz.OkunanAlanlar;
             string Metin(string anahtar) => alanlar.TryGetValue(anahtar, out var d) ? d.Trim() : string.Empty;
 

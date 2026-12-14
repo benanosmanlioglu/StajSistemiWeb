@@ -30,6 +30,7 @@ namespace StajSistemi.Dogrulama.Kurallar
     // İkametgâh adresini virgüle göre değil anahtar kelimelere göre parçalar:
     // Mah./Mahallesi, Cad./Caddesi/Sok./Sokak/Bulvar, No:, D:/Daire, İlçe/İl.
     // Virgüllü ve virgülsüz yazım, "No:15" ve "No: 15" aynı kabul edilir. Parçaların sırası aranmaz.
+    // İlçe/İl eğik çizgisiz yazılmışsa ("D:4 İzmit Kocaeli") Daire'den sonra kalan son iki kelime ilçe ve il sayılır.
     public static class AdresAyristirici
     {
         private static readonly CultureInfo TurkceKultur = new("tr-TR");
@@ -87,9 +88,24 @@ namespace StajSistemi.Dogrulama.Kurallar
                 sonuc.Ilce = metin.Substring(ilceIl.Groups["ilce"].Index, ilceIl.Groups["ilce"].Length);
                 sonuc.Il = metin.Substring(ilceIl.Groups["il"].Index, ilceIl.Groups["il"].Length);
             }
+            else if (EgikCizgisizIlceIl(metin, daire, bitisler) is (string ilce, string il))
+            {
+                sonuc.Ilce = ilce;
+                sonuc.Il = il;
+            }
             else sonuc.Eksikler.Add("ilçe / il (\"İlçe/İl\")");
 
             return sonuc;
+        }
+
+        // "İzmit Kocaeli" gibi eğik çizgisiz yazım: Daire parçası bulunduysa, bulunan son parçadan sonra kalan
+        // metnin son iki kelimesi ilçe ve il kabul edilir. Tek kelime kalırsa ilçe/il eksik sayılır.
+        private static (string Ilce, string Il)? EgikCizgisizIlceIl(string metin, Match daire, List<int> bitisler)
+        {
+            if (!daire.Success) return null;
+            var kelimeler = Regex.Matches(metin[bitisler.Max()..], @"\p{L}+");
+            if (kelimeler.Count < 2) return null;
+            return (kelimeler[^2].Value, kelimeler[^1].Value);
         }
 
         private static string YolTuru(string tur) => tur switch

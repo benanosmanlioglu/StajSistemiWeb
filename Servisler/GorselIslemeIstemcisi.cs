@@ -16,6 +16,7 @@ namespace StajSistemi.Servisler
         public ImzaKaseDurumu ImzaKase { get; set; } = new();
         public List<string> OkunamayanAlanlar { get; set; } = new();
         public Dictionary<string, string> BicimeUymayanlar { get; set; } = new();
+        public Dictionary<string, List<string>> KomsuHucredenAlinanlar { get; set; } = new();
         public List<string> Hatalar { get; set; } = new();
     }
 

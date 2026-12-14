@@ -27,6 +27,9 @@ namespace GorselIslemeApi.Modeller
         // Bu alanlar OkunamayanAlanlar'da da vardır; burada elle kontrol için ham metin durur.
         public Dictionary<string, string> BicimeUymayanlar { get; set; } = new();
 
+        // Yalnızca OCR yolu: komşu hücreye taşmış metinden doldurulan alanlar (alan → değerin alındığı hücreler)
+        public Dictionary<string, List<string>> KomsuHucredenAlinanlar { get; set; } = new();
+
         public List<string> Hatalar { get; set; } = new();
     }
 

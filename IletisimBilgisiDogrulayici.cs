@@ -27,11 +27,22 @@ namespace StajSistemi.Dogrulama.Kurallar
             if (belge.OkunamadiMi("EpostaTelefon")) elleKontrol.Add("E-posta / telefon");
             else TelefonVeEpostayiDenetle(belge.OgrenciTelefonu, belge.OgrenciEposta, hatalar);
 
-            if (hatalar.Count > 0)
-                return KuralSonucu.HataliSonuc(KuralAdi, string.Join("\n", hatalar.Select(h => "• " + h)));
+            // Bilgi notu raporda görünür ama elle kontrol istemez (taşan el yazısı komşu hücreden alındı)
+            var bilgiNotlari = new List<string>();
+            if (belge.KomsuHucreNotu.Length > 0) bilgiNotlari.Add("Bilgi: " + belge.KomsuHucreNotu);
 
-            return elleKontrol.Count > 0
-                ? KuralSonucu.ElleKontrolSonucu(KuralAdi, elleKontrol)
+            if (hatalar.Count > 0)
+                return KuralSonucu.HataliSonuc(KuralAdi, string.Join("\n", hatalar.Concat(bilgiNotlari).Select(h => "• " + h)));
+
+            if (elleKontrol.Count > 0)
+            {
+                var sonuc = KuralSonucu.ElleKontrolSonucu(KuralAdi, elleKontrol);
+                if (bilgiNotlari.Count > 0) sonuc.UyariMesaji += "\n" + string.Join("\n", bilgiNotlari.Select(b => "• " + b));
+                return sonuc;
+            }
+
+            return bilgiNotlari.Count > 0
+                ? KuralSonucu.UyariSonucu(KuralAdi, string.Join("\n", bilgiNotlari.Select(b => "• " + b)))
                 : KuralSonucu.BasariliSonuc(KuralAdi);
         }
 
